@@ -12,6 +12,9 @@ import {
   marketBalances,
   formatCountdown,
   readOnlyClient,
+  riskBadge,
+  distributedTokens,
+  TRACTION_SNAPSHOT,
   type PredictMarket,
 } from "@/lib/predict";
 
@@ -39,9 +42,35 @@ function fmtPct(p: number): string {
   return `${(p * 100).toFixed(1)}%`;
 }
 
+const BADGE_STYLE: Record<string, string> = {
+  thin: "bg-zinc-700/60 text-zinc-300",
+  soon: "bg-amber-400/20 text-amber-300",
+  deep: "bg-emerald-500/15 text-emerald-300",
+};
+
+function RiskBadgeChip({ m }: { m: PredictMarket }) {
+  const b = riskBadge(m);
+  if (!b) return null;
+  return (
+    <span
+      title={
+        b.tone === "thin"
+          ? "No real trading behind this price yet — under 1 outcome token ever minted on-chain, so a single trade can move it a lot."
+          : b.tone === "soon"
+            ? "Under 1 hour left — the pm-AMM pulls liquidity near expiry, so prices swing hard on small trades."
+            : "Meaningful trading behind this price — 50+ outcome tokens minted on-chain."
+      }
+      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${BADGE_STYLE[b.tone]}`}
+    >
+      {b.label}
+    </span>
+  );
+}
+
 export default function PredictPanel({ onMarkets }: { onMarkets: (m: PredictMarket[]) => void }) {
   const burner = useBurnerWallet({ storageKey: "perp-terminal-burner" });
   const [markets, setMarkets] = useState<PredictMarket[]>([]);
+  const [totalLive, setTotalLive] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -95,7 +124,8 @@ export default function PredictPanel({ onMarkets }: { onMarkets: (m: PredictMark
   const refreshMarkets = useCallback(async () => {
     try {
       const client = readOnlyClient();
-      const list = await listPredictMarkets(client);
+      const { markets: list, totalLive } = await listPredictMarkets(client);
+      setTotalLive(totalLive);
       // Pin this browser's own markets first: a created market has a 7-day
       // duration, so it sorts last and is cut by the 100-cap otherwise.
       let mine: PredictMarket[] = [];
@@ -237,7 +267,43 @@ export default function PredictPanel({ onMarkets }: { onMarkets: (m: PredictMark
   };
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
+    <div className="space-y-4">
+      {/* Traction — REAL devnet numbers, verified on-chain (scripts/traction.cjs).
+          Trades/volume/wallets/markets-created are PerpPredict's own activity
+          via its two wallets; live-market count is read live from devnet. */}
+      <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-4 py-3">
+        <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
+          <span className="font-semibold">PerpPredict on devnet</span>
+          <span>
+            <span className="font-mono font-semibold text-emerald-300">{TRACTION_SNAPSHOT.trades}</span>{" "}
+            <span className="text-zinc-400">trades</span>
+          </span>
+          <span>
+            <span className="font-mono font-semibold text-emerald-300">{TRACTION_SNAPSHOT.volumeMusdc}</span>{" "}
+            <span className="text-zinc-400">mUSDC volume</span>
+          </span>
+          <span>
+            <span className="font-mono font-semibold text-emerald-300">{TRACTION_SNAPSHOT.wallets}</span>{" "}
+            <span className="text-zinc-400">wallets</span>
+          </span>
+          <span>
+            <span className="font-mono font-semibold text-emerald-300">{TRACTION_SNAPSHOT.marketsCreated}</span>{" "}
+            <span className="text-zinc-400">markets created</span>
+          </span>
+          <span>
+            <span className="font-mono font-semibold text-emerald-300">
+              {totalLive === null ? "…" : totalLive.toLocaleString()}
+            </span>{" "}
+            <span className="text-zinc-400">live markets on devnet</span>
+          </span>
+        </div>
+        <p className="mt-1 text-xs text-zinc-500">
+          Real on-chain devnet numbers — verified {TRACTION_SNAPSHOT.verifiedAt} from the
+          pm-AMM program (see scripts/traction.cjs). Devnet only; no testnet volume is
+          shown as mainnet traction.
+        </p>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
       {/* Markets list */}
       <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
@@ -270,8 +336,11 @@ export default function PredictPanel({ onMarkets }: { onMarkets: (m: PredictMark
                     )}
                     {m.name}
                   </span>
-                  <span className="shrink-0 rounded-full bg-emerald-500/15 text-emerald-300 px-2 py-0.5 text-xs font-mono">
-                    YES {fmtPct(m.price)}
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    <RiskBadgeChip m={m} />
+                    <span className="rounded-full bg-emerald-500/15 text-emerald-300 px-2 py-0.5 text-xs font-mono">
+                      YES {fmtPct(m.price)}
+                    </span>
                   </span>
                 </div>
                 <div className="mt-1 flex gap-3 text-xs text-zinc-500">
@@ -345,7 +414,7 @@ export default function PredictPanel({ onMarkets }: { onMarkets: (m: PredictMark
         {selected && (
           <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
             <h3 className="font-semibold leading-snug">{selected.name}</h3>
-            <div className="mt-2 flex gap-2 text-sm">
+            <div className="mt-2 flex flex-wrap gap-2 text-sm">
               <span className="rounded-lg bg-emerald-500/15 text-emerald-300 px-3 py-1.5 font-mono font-semibold">
                 YES {fmtPct(selected.price)}
               </span>
@@ -355,7 +424,15 @@ export default function PredictPanel({ onMarkets }: { onMarkets: (m: PredictMark
               <span className="rounded-lg bg-zinc-800 px-3 py-1.5 text-zinc-300">
                 {formatCountdown(selected.secondsLeft)} left
               </span>
+              <RiskBadgeChip m={selected} />
             </div>
+            {selected && riskBadge(selected)?.tone === "thin" && (
+              <p className="mt-2 text-xs text-zinc-400">
+                Thin market: under 1 outcome token ever minted on-chain (
+                {distributedTokens(selected).toFixed(2)} minted) — this price is still
+                the seed, not crowd wisdom. A single trade can move it a lot.
+              </p>
+            )}
             {balances && (balances.yes > 0 || balances.no > 0) && (
               <p className="mt-2 text-xs text-zinc-400">
                 Your position: <span className="font-mono text-emerald-300">{balances.yes.toFixed(2)} YES</span>
@@ -459,6 +536,7 @@ export default function PredictPanel({ onMarkets }: { onMarkets: (m: PredictMark
           </div>
           {createMsg && <p className="mt-2 text-xs text-emerald-400 break-words">{createMsg}</p>}
         </div>
+      </div>
       </div>
     </div>
   );

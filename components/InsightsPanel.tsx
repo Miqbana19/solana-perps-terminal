@@ -9,6 +9,7 @@ const KIND_LABEL: Record<Insight["kind"], string> = {
   expiry: "Expiry",
   volume: "Volume",
   skew: "Order book",
+  risk: "Risk",
 };
 
 const SEV_STYLE: Record<Insight["severity"], string> = {
@@ -50,8 +51,10 @@ export default function InsightsPanel({ insights }: { insights: Insight[] }) {
       </div>
       <p className="px-4 py-3 text-xs text-zinc-500 border-t border-zinc-800">
         Signals are heuristics, not financial advice. Funding extremes, 24h moves, volume
-        concentration, coin-flip odds and near-expiry markets — each rule is transparent and
-        checkable against the live data on this page.
+        concentration, coin-flip odds, near-expiry markets and thin-market risk — each rule
+        is transparent and checkable against the live data on this page. A market&apos;s
+        risk badge (Thin / Expires soon / Deep) comes from on-chain tokens minted, not
+        from a volume feed the program doesn&apos;t publish.
       </p>
     </div>
   );

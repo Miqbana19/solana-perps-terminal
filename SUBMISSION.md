@@ -37,6 +37,16 @@ but they live in separate apps. PerpPredict is the one dashboard where a
 trader watches both, practices one, and trades the other for real — with
 zero setup.
 
+Why the pm-AMM, and not an order book? The pm-AMM prices with a Gaussian
+curve, so the price IS the odds — a 70% YES price means the market believes
+a 70% chance, with no spread to cross. Its liquidity decays as sqrt(T-t),
+which keeps LP losses uniform over the market's life, so short markets can
+run back-to-back without repricing. A market is live the moment it opens: no
+market maker is needed, while an order book needs a maker quoting every
+strike before anyone can trade. That is why a terminal where any user can
+create a market in one click only works on a pm-AMM — the market exists and
+is tradable from the first second, with the price already set by the curve.
+
 Built Dec 1–8, 2026, during the hackathon. Solo builder (Miqbana19).
 
 ## Links
@@ -58,6 +68,10 @@ Built Dec 1–8, 2026, during the hackathon. Solo builder (Miqbana19).
   console errors.
 - “Your markets” pinning verified in the UI (created market first with a
   YOURS badge).
+- Traction (devnet, verified on-chain Dec 4, 2026, scripts/traction.cjs):
+  **7 trades, 34.79 mUSDC volume, 2 wallets, 6 markets created** via
+  PerpPredict's own wallets; 954 live markets on the devnet pm-AMM program.
+  Devnet only, shown as devnet numbers.
 
 ## Submission checklist
 

@@ -48,8 +48,8 @@ async function main() {
 
   // 1. Pick a live market: soonest-expiring with a sane price and some liquidity.
   const ro = readOnlyClient();
-  const markets = await listPredictMarkets(ro);
-  console.log(`\nlive markets: ${markets.length}`);
+  const { markets, totalLive } = await listPredictMarkets(ro);
+  console.log(`\nlive markets: ${totalLive} (showing ${markets.length})`);
   const candidates = markets
     .filter((m) => m.price > 0.05 && m.price < 0.95 && m.lEff > 1e6)
     .slice(0, 5)
@@ -114,7 +114,7 @@ async function main() {
   await sleep(3000);
   const created = await ro.program.account.market.fetch(new PublicKey(marketPda));
   const relist = await listPredictMarkets(ro);
-  const found = relist.find((m) => m.pda.toBase58() === marketPda);
+  const found = relist.markets.find((m) => m.pda.toBase58() === marketPda);
   step("create-market", {
     marketPda,
     explorer: `https://explorer.solana.com/address/${marketPda}?cluster=devnet`,

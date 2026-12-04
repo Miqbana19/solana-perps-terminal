@@ -6,7 +6,7 @@ import type { PerpRow } from "./phoenix";
 
 export interface Insight {
   id: string;
-  kind: "funding" | "momentum" | "odds" | "expiry" | "volume" | "skew";
+  kind: "funding" | "momentum" | "odds" | "expiry" | "volume" | "skew" | "risk";
   severity: "info" | "watch" | "alert";
   title: string;
   detail: string;
@@ -87,6 +87,9 @@ export interface PredictMarketView {
   expired: boolean;
   resolved: boolean;
   winner: "yes" | "no" | null;
+  /** Total outcome tokens ever minted on-chain (YES + NO) — the activity
+      proxy: 0 means the market has never traded and its price is the seed. */
+  distributed: number;
 }
 
 export function predictInsights(markets: PredictMarketView[]): Insight[] {
@@ -160,12 +163,39 @@ export function crowdedInsights(rows: PerpRow[]): Insight[] {
   return out.sort((a, b) => (b.severity === "alert" ? 1 : 0) - (a.severity === "alert" ? 1 : 0)).slice(0, 2);
 }
 
+/**
+ * Risk: a market that LOOKS confident but has never traded. Its price is
+ * still the 50/50 seed (or close to it), not crowd wisdom — the first real
+ * trade can move it a lot, so a lopsided price with <1 token minted is a
+ * trap, not a bargain. Capped at 2, most lopsided first.
+ */
+export function riskInsights(markets: PredictMarketView[]): Insight[] {
+  const out: Insight[] = [];
+  const live = markets.filter((m) => !m.resolved && !m.expired);
+  const thinLopsided = live
+    .filter((m) => m.distributed < 1 && (m.price >= 0.8 || m.price <= 0.2))
+    .sort((a, b) => Math.abs(b.price - 0.5) - Math.abs(a.price - 0.5))
+    .slice(0, 2);
+  for (const m of thinLopsided) {
+    out.push({
+      id: `risk-${m.marketId}`,
+      kind: "risk",
+      severity: "watch",
+      title: `"${m.name}" looks ${(m.price * 100).toFixed(0)}% certain — but it has never traded`,
+      detail: `Only ${m.distributed.toFixed(2)} outcome tokens ever minted on-chain, so this price is the seed, not the crowd. A single ${m.price >= 0.8 ? "NO" : "YES"} buy can move it hard — size small or wait for real flow.`,
+      at: Date.now(),
+    });
+  }
+  return out;
+}
+
 export function buildInsights(rows: PerpRow[], markets: PredictMarketView[]): Insight[] {
-  return [
-    ...fundingInsights(rows),
-    ...momentumInsights(rows),
-    ...crowdedInsights(rows),
-    ...volumeInsights(rows),
-    ...predictInsights(markets),
-  ].slice(0, 8);
+  // Perps signals alone can fill the whole feed (3 funding + 3 momentum +
+  // 2 crowded = 8), which used to starve every prediction-market signal.
+  // Balance it: cap the perps block, guarantee the risk signal a slot, then
+  // fill the rest with volume + prediction-market signals. Cap 10 total.
+  const perps = [...fundingInsights(rows), ...momentumInsights(rows), ...crowdedInsights(rows)];
+  const risk = riskInsights(markets);
+  const rest = [...volumeInsights(rows), ...predictInsights(markets)];
+  return [...perps.slice(0, 5), ...risk.slice(0, 2), ...rest].slice(0, 10);
 }

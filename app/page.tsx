@@ -11,6 +11,7 @@ import type { PerpRow } from "@/lib/phoenix";
 import {
   listPredictMarkets,
   readOnlyClient,
+  distributedTokens,
   type PredictMarket,
 } from "@/lib/predict";
 import { buildInsights, type Insight } from "@/lib/insights";
@@ -55,8 +56,8 @@ function Terminal() {
   // is open) so Portfolio + Signals always have live pm-AMM data.
   const loadPredict = useCallback(async () => {
     try {
-      const list = await listPredictMarkets(readOnlyClient());
-      setPredictMarkets(list);
+      const { markets } = await listPredictMarkets(readOnlyClient());
+      setPredictMarkets(markets);
     } catch {
       // PredictPanel shows its own error state; the parent keeps stale data.
     }
@@ -81,6 +82,7 @@ function Terminal() {
       expired: m.expired,
       resolved: m.resolved,
       winner: m.winner,
+      distributed: distributedTokens(m),
     }));
     return buildInsights(rows, pm);
   }, [rows, predictMarkets]);

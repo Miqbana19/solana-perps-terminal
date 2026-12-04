@@ -66,6 +66,18 @@ with one tap, and see both in one portfolio with signals that explain
 themselves. The wedge: **one dashboard, two markets, zero setup** — a judge
 opens the URL and trades in one tap, no wallet install, no devnet setup.
 
+## Why the pm-AMM (not an order book)
+
+The pm-AMM prices with a Gaussian curve, so the price IS the odds — a 70%
+YES price means the market believes a 70% chance, with no spread to cross.
+Its liquidity decays as sqrt(T-t), which keeps LP losses uniform over the
+market's life, so short markets can run back-to-back without repricing. A
+market is live the moment it opens: no market maker is needed, while an
+order book needs a maker quoting every strike before anyone can trade. That
+is why a terminal where any user can create a market in one click only works
+on a pm-AMM — the market exists and is tradable from the first second, with
+the price already set by the curve.
+
 ## Try it (judges — one tap, no setup)
 
 On the **Prediction Markets** tab, click **“Use the shared demo wallet”**.
@@ -79,6 +91,26 @@ and create a market immediately — no wallet install, no faucet run. Address:
 (Devnet only. The key lives in your browser's localStorage once imported, and
 a fresh per-browser burner + faucet is the fallback if the shared wallet ever
 runs dry.)
+
+## Traction — devnet, verified on-chain (Dec 4, 2026)
+
+Real pm-AMM activity from PerpPredict's own two wallets (shared demo burner
+`27i9cz3i…` + test wallet `6fYkpp…`), counted from devnet RPC by
+[`scripts/traction.cjs`](scripts/traction.cjs) — every program transaction
+classified by its log (`InitializeMarket` = market created, `Swap` = trade;
+the 50 mUSDC seed is creation collateral, not volume):
+
+- **7 trades** (6 buys + 1 sell) · **34.79 mUSDC volume** · **2 wallets** ·
+  **6 markets created**
+- **954 live markets** on the devnet pm-AMM program at the same check
+  (6,152 markets total, incl. expired/resolved).
+
+Devnet only — these are testnet numbers, shown as testnet numbers. The app
+also shows the live market count on the Prediction Markets tab. Note for the
+PREDICT bounty: the pm-AMM program publishes no per-market volume, so the
+app's risk badge uses total outcome tokens ever minted as its on-chain
+activity proxy (a market with 0 minted tokens has never traded — 698 of 954
+live markets, 73%, are thin by that measure).
 
 ## Verified end-to-end on devnet (Dec 6, 2026)
 

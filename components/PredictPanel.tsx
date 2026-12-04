@@ -33,6 +33,38 @@ export default function PredictPanel({ onMarkets }: { onMarkets: (m: PredictMark
   const [newName, setNewName] = useState("");
   const [newDuration, setNewDuration] = useState("7");
   const [createMsg, setCreateMsg] = useState<string | null>(null);
+  const [importKey, setImportKey] = useState("");
+  const [importMsg, setImportMsg] = useState<string | null>(null);
+
+  // Shared demo burner (devnet only, pre-funded 0.5 SOL + 1,000 mUSDC) so a
+  // judge can trade in one tap with no setup. The secret is baked in at build
+  // time from NEXT_PUBLIC_DEMO_BURNER_SECRET (.env.local, never committed).
+  // Devnet funds are worthless; the per-browser burner + faucet is the
+  // fallback if this shared wallet ever runs dry.
+  const DEMO_SECRET = process.env.NEXT_PUBLIC_DEMO_BURNER_SECRET ?? "";
+  const DEMO_ADDRESS = "27i9cz3iPFakoAgUTeMipe38kEzTz7HeST5LigbYWeZj";
+  const usingDemo = burner.publicKey?.toBase58() === DEMO_ADDRESS;
+
+  const useDemoWallet = () => {
+    if (!DEMO_SECRET) return;
+    try {
+      burner.importKey(DEMO_SECRET);
+      setImportMsg("Switched to the shared demo wallet (0.5 SOL + 1,000 mUSDC).");
+    } catch {
+      setImportMsg("Could not load the demo wallet.");
+    }
+  };
+
+  const doImportKey = () => {
+    if (!importKey.trim()) return;
+    try {
+      burner.importKey(importKey.trim());
+      setImportMsg("Imported that burner wallet.");
+      setImportKey("");
+    } catch {
+      setImportMsg("That key did not parse — paste the base58 secret key.");
+    }
+  };
 
   const selected = useMemo(
     () => markets.find((m) => m.marketId === selectedId) ?? markets[0] ?? null,
@@ -240,6 +272,33 @@ export default function PredictPanel({ onMarkets }: { onMarkets: (m: PredictMark
               </p>
             </div>
           )}
+          {DEMO_SECRET && !usingDemo && burner.status === "ready" && (
+            <button
+              onClick={useDemoWallet}
+              className="mt-3 w-full rounded-lg bg-amber-400 py-2 text-xs font-semibold text-black"
+            >
+              Use the shared demo wallet — pre-funded 0.5 SOL + 1,000 mUSDC, one tap
+            </button>
+          )}
+          {usingDemo && (
+            <p className="mt-2 text-xs text-amber-300">Using the shared demo wallet.</p>
+          )}
+          {importMsg && <p className="mt-2 text-xs text-zinc-400 break-words">{importMsg}</p>}
+          <div className="mt-3 flex gap-2">
+            <input
+              value={importKey}
+              onChange={(e) => setImportKey(e.target.value)}
+              placeholder="Import a burner secret key (base58)…"
+              className="min-w-0 flex-1 rounded-lg bg-zinc-900 border border-zinc-700 px-3 py-1.5 text-xs text-zinc-100 font-mono"
+            />
+            <button
+              onClick={doImportKey}
+              disabled={!importKey.trim()}
+              className="shrink-0 rounded-lg bg-zinc-800 px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
+            >
+              Import
+            </button>
+          </div>
         </div>
 
         {/* Trade */}

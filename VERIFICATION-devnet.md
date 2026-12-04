@@ -1,0 +1,75 @@
+# Devnet end-to-end verification — Dec 6, 2026
+
+All transactions on Solana devnet, program
+`GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y` (PREDICT pm-AMM), mock USDC
+`3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ` (6 dp).
+
+## Funding
+
+Test wallet `6fYkppWXo9eevaupfNLwxdKHauTTxAkdpeieLi8EZj1r`:
+- 2.5 SOL claimed by the user from https://faucet.solana.com (GitHub sign-in).
+- 1,000 mUSDC from the pm-AMM faucet
+  (`POST https://pm-amm-devnet.vercel.app/api/faucet`, role `player`).
+- The faucet's SOL reserve is empty: every response carries
+  `"sol": 0, "solSkipped": "reserve"`. The public devnet RPC faucet is closed
+  (`410 Gone`). This is why the user-funded SOL mattered.
+
+## Scripted swap + create (scripts/verify-devnet.ts)
+
+Balances before: 2.5 SOL, 1,000 mUSDC.
+
+1. **Buy YES** — 5 mUSDC → 9.008193 YES on “SOL up or down? 15m round”
+   (`FWmLuouRb7HqWVkJCsM7MCqbd5jUxWZYZrgHBhSjBxnA`, quoted 9.011687, fee 0.10).
+   Tx `2S8jaMuP9TkGCFyHkyYpXBW3g1pZVasVhxfaNdDyehJZnZybLJxKvp9nmQTgExxFHUzuf3AzpVX5dytbP8pk1iR4`
+   — https://explorer.solana.com/tx/2S8jaMuP9TkGCFyHkyYpXBW3g1pZVasVhxfaNdDyehJZnZybLJxKvp9nmQTgExxFHUzuf3AzpVX5dytbP8pk1iR4?cluster=devnet
+   YES token balance read back on-chain: 9.008193.
+2. **Sell YES** — 9.008193 YES → ~4.018 mUSDC (the 15m round's price moved
+   against YES while the round ran out; the round-trip cost is price movement
+   + the 2% USDC-leg fee, not a bug).
+   Tx `3ZWe3YtncGwo7cfSMhwqufGzo9xUdtkLUFqpSFAevLm5uXLn7g8XhRf24TDDtH1sX1ChKv1UHQrJitmqqD8GPJ9J`
+   — https://explorer.solana.com/tx/3ZWe3YtncGwo7cfSMhwqufGzo9xUdtkLUFqpSFAevLm5uXLn7g8XhRf24TDDtH1sX1ChKv1UHQrJitmqqD8GPJ9J?cluster=devnet
+   YES balance after: 0. Wallet after: 2.498 SOL, 999.789 mUSDC.
+3. **Create market** — “PerpPredict E2E: SOL above $70 on Dec 31, 2026?”,
+   7 days, 50% initial price, 50 mUSDC deposit.
+   Market `8dJ9uhCx1HfZbQFUNPBcSyHmKvBw7E7cq8vUJitgLjER`
+   — https://explorer.solana.com/address/8dJ9uhCx1HfZbQFUNPBcSyHmKvBw7E7cq8vUJitgLjER?cluster=devnet
+   Fetched back on-chain. It does not appear in the UI list because the UI
+   caps at the 100 soonest-expiring markets and a 7-day market sorts last
+   (known UX gap, noted for polish).
+
+## Shared demo wallet (scripts/setup-demo-wallet.ts)
+
+New keypair `27i9cz3iPFakoAgUTeMipe38kEzTz7HeST5LigbYWeZj`, funded:
+- 1,000 mUSDC from the faucet —
+  tx `5oNJpNTA9dYCMi3osRuiSACikjPFjx11mnxDemqj55oyScinzEcrAsL8AjitQACu9thqJPh543b92k4HABaUuomo`
+- 0.5 SOL transferred from the test wallet —
+  tx `3fEJKK3xHaQSS4wZpbUDGrJj4WkGecz4qt2aRc8uA8wvosU476SpEdTF3ySQNtuzgx71MFuFxumS1vNsVZtEenvy`
+- Balances verified: 0.5 SOL, 1,000 mUSDC.
+- Secret key: only in `~/workspace/hackathons/solana-perps-terminal-devnet-wallets/devnet-demo-burner.json`
+  (mode 600, outside the repo, never committed). The app loads it from
+  `NEXT_PUBLIC_DEMO_BURNER_SECRET` (`.env.local`, gitignored) for the one-tap
+  “Use the shared demo wallet” button. Devnet funds only.
+
+## UI one-tap demo trade (scripts/verify-ui.py, headless Chromium)
+
+- WalletBar with no extension installed correctly reports
+  “No wallet found — install Phantom or Solflare” (Wallet Standard connect
+  via `@solana/kit-plugin-wallet` is wired; a real extension connect could not
+  be tested in headless Chromium, which has no wallet extension).
+- Clicked “Use the shared demo wallet” → burner card showed
+  `27i9cz3iPFakoAgUTeMipe38kEzTz7HeST5LigbYWeZj`, “1000 mUSDC · 0.500 SOL”.
+- Clicked **Buy YES** (5 mUSDC) in the browser → “Bought 8.73 YES for 5 mUSDC
+  (fee 0.10). Tx 76fmG3u9Ky8z…”, confirmed on-chain:
+  tx `76fmG3u9Ky8zVig2wcNeBJKdo2WYrS39e2hjAykxhTbEBtwWnrJTEy2N6kNUXeBvxoV84gcBJBpkrn8fpucQKx7`
+  — https://explorer.solana.com/tx/76fmG3u9Ky8zVig2wcNeBJKdo2WYrS39e2hjAykxhTbEBtwWnrJTEy2N6kNUXeBvxoV84gcBJBpkrn8fpucQKx7?cluster=devnet
+- Zero console errors, zero failed requests in the final run.
+- Note: the browser needs the egress proxy for devnet RPC
+  (`--proxy-server http://127.0.0.1:18081`, bypass localhost); without it the
+  devnet calls fail with `ERR_TUNNEL_CONNECTION_FAILED`. Screenshots:
+  `/tmp/perppredict-shots/` (ephemeral; re-run `scripts/verify-ui.py`).
+
+## Paper trading (perps)
+
+Verified Dec 5: LONG SOL $100 @ 5x opened, virtual balance $9,980, equity
+$10,000, position visible in Portfolio. Phoenix data is mainnet read-only;
+perps trading is paper-only in this build.

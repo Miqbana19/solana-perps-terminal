@@ -53,13 +53,48 @@ with one tap, and see both in one portfolio with signals that explain
 themselves. The wedge: **one dashboard, two markets, zero setup** — a judge
 opens the URL and trades in one tap, no wallet install, no devnet setup.
 
+## Try it (judges — one tap, no setup)
+
+On the **Prediction Markets** tab, click **“Use the shared demo wallet”**.
+It is pre-funded with 0.5 devnet SOL + 1,000 test mUSDC, so you can buy YES/NO
+and create a market immediately — no wallet install, no faucet run. Address:
+
+```
+27i9cz3iPFakoAgUTeMipe38kEzTz7HeST5LigbYWeZj
+```
+
+(Devnet only. The key lives in your browser's localStorage once imported, and
+a fresh per-browser burner + faucet is the fallback if the shared wallet ever
+runs dry.)
+
+## Verified end-to-end on devnet (Dec 6, 2026)
+
+Real transactions, wallet `6fYkppWXo9eevaupfNLwxdKHauTTxAkdpeieLi8EZj1r`
+(2.5 SOL from the Solana faucet + 1,000 mUSDC from the pm-AMM faucet):
+
+- **Buy YES:** 5 mUSDC → 9.008 YES on “SOL up or down? 15m round”
+  ([tx](https://explorer.solana.com/tx/2S8jaMuP9TkGCFyHkyYpXBW3g1pZVasVhxfaNdDyehJZnZybLJxKvp9nmQTgExxFHUzuf3AzpVX5dytbP8pk1iR4?cluster=devnet)),
+  YES balance confirmed on-chain.
+- **Sell YES:** 9.008 YES → ~4.018 mUSDC
+  ([tx](https://explorer.solana.com/tx/3ZWe3YtncGwo7cfSMhwqufGzo9xUdtkLUFqpSFAevLm5uXLn7g8XhRf24TDDtH1sX1ChKv1UHQrJitmqqD8GPJ9J?cluster=devnet)),
+  YES balance back to 0.
+- **Create market:** “PerpPredict E2E: SOL above $70 on Dec 31, 2026?”
+  ([market](https://explorer.solana.com/address/8dJ9uhCx1HfZbQFUNPBcSyHmKvBw7E7cq8vUJitgLjER?cluster=devnet)),
+  fetched on-chain; it sits beyond the UI's 100 soonest-expiring list cap.
+- **UI one-tap demo trade:** the shared demo wallet bought 8.73 YES for
+  5 mUSDC in the browser
+  ([tx](https://explorer.solana.com/tx/76fmG3u9Ky8zVig2wcNeBJKdo2WYrS39e2hjAykxhTbEBtwWnrJTEy2N6kNUXeBvxoV84gcBJBpkrn8fpucQKx7?cluster=devnet)),
+  zero console errors. Full log: [`VERIFICATION-devnet.md`](VERIFICATION-devnet.md).
+  Verification scripts: [`scripts/verify-devnet.ts`](scripts/verify-devnet.ts),
+  [`scripts/verify-ui.py`](scripts/verify-ui.py).
+
 ## Known limitations
 
 - **Devnet SOL:** the pm-AMM faucet currently drips test mUSDC but no SOL
   (`solSkipped: "reserve"`), and the public devnet RPC faucet is closed, so a
   fresh burner wallet cannot pay transaction fees until it holds devnet SOL.
-  The terminal shows the faucet status; a pre-funded demo wallet is the
-  workaround until the faucet reserve refills.
+  The shared demo wallet above is the workaround until the faucet reserve
+  refills.
 - Phoenix trading is paper-only in this build (mainnet program, real USDC
   required). On-chain Phoenix orders via the Rise SDK are the natural next
   step.

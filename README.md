@@ -25,6 +25,117 @@ Perps + Prediction Markets Hackathon** (Dec 1–8, 2026; submissions close Dec 8
 - **Your markets:** markets you create are pinned to the top of the list with
   a YOURS badge (a created market has a 7-day duration, so without pinning it
   would be cut by the 100 soonest-expiring cap).
+- **Long Tail Screener (new — Superteam Long Tail hackathon, Trading track):**
+  a first-class tab that screens the newest Solana pools from CoinGecko's
+  onchain API and scores each token's risk (mint/freeze authority, honeypot
+  status, holder concentration, pool age, liquidity, sell pressure), with a
+  full per-token breakdown, recent trades, a perps-vs-spot SOL basis strip,
+  and a decision log. See
+  [Long Tail Screener](#long-tail-screener--new--superteam-long-tail-hackathon)
+  below.
+
+## Long Tail Screener — NEW — Superteam Long Tail hackathon
+
+Built Dec 4, 2026 for the **Superteam + CoinGecko Long Tail Hackathon**
+(Trading & Financial Markets track, build window Dec 1–15, 2026). It is the
+entry's new feature: a first-class **Screener** tab, not a side panel.
+
+![Newest Solana pools with risk scores](public/screenshots/screener-pools.png)
+
+**What it does:**
+
+- **Discovery:** the newest Solana pools (from CoinGecko's
+  `onchain/networks/solana/new_pools`), refreshed every 60s, with price,
+  liquidity, 24h volume/change, pool age and 24h buy/sell counts.
+- **Risk score (0–100, higher = riskier) + verdict** — Low <30, Medium
+  30–59, High ≥60. Every factor is computed from CoinGecko data and shown
+  with its points, so the score is auditable, not a black box:
+  mint authority active +25, freeze authority active +20, honeypot yes +40
+  (unknown +10), top-10 holders ≥50% +15 (≥30% +8), developer holding ≥10%
+  +10 (≥5% +5), pool age <1h +10 (<6h +5, <24h +2), liquidity <$1k +10
+  (<$10k +5, <$50k +2), 24h sells > buys×1.5 +8 (> buys +4), CoinGecko
+  verified −10, launchpad graduation <10% +3, holder data unavailable +5.
+- **Token detail:** click any pool for the full breakdown — security flags
+  (mint/freeze authority, honeypot, verified), top holders, 30-day OHLCV
+  sparkline, recent trades (buy/sell + size + time), and the mint address.
+  The same risk engine also feeds the **Signals** tab (a "Risk" signal type
+  for thin/expiring/high-risk markets) and the per-market risk badges on the
+  Prediction Markets tab.
+
+![Token detail — risk breakdown, security flags, trades](public/screenshots/screener-token-detail.png)
+
+- **Search:** by name/symbol (CoinGecko onchain pool search, Solana only) or
+  paste a Solana mint address for a direct lookup.
+
+![Search results](public/screenshots/screener-search.png)
+
+- **SOL basis strip:** CoinGecko SOL spot vs Phoenix SOL-PERP mark price —
+  the basis in bps plus the 8h funding rate — so a perp trader sees whether
+  perps are paying longs or shorts, in the same screen as the screener.
+- **Decision log:** every token you open is logged (verdict, score,
+  liquidity, timestamp) in localStorage, so you can see what you checked
+  and what you decided — click an entry to reopen it.
+
+## How CoinGecko API is used
+
+CoinGecko is **core** to the Screener — every number on the tab comes from
+the CoinGecko Pro API (Analyst plan), via server-side routes only
+(`lib/coingecko.ts` + `app/api/screener/*`); the API key never reaches the
+browser. Endpoints used (all `networks/solana` onchain):
+
+- `GET /onchain/networks/solana/new_pools` — newest pools for the table.
+- `GET /onchain/networks/solana/tokens/{address}/info` — token metadata +
+  security flags (mint/freeze authority, honeypot, verified, holders,
+  developer holding, launchpad graduation).
+- `GET /onchain/networks/solana/tokens/{address}/top_holders` — holder
+  concentration for the risk score.
+- `GET /onchain/networks/solana/tokens/{address}/pools` — the token's pools
+  (best pool = highest 24h volume).
+- `GET /onchain/networks/solana/pools/{address}/ohlcv/day` — 30-day price
+  history for the sparkline.
+- `GET /onchain/networks/solana/pools/{address}/trades` — recent trades.
+- `GET /onchain/search/pools` — search by name/symbol (Solana only).
+- `GET /simple/price?ids=solana&vs_currencies=usd&include_24hr_change=true`
+  — SOL spot for the basis strip.
+
+CoinGecko data is shown with attribution ("Data by CoinGecko" + link)
+wherever it appears, per the attribution guide. The Screener is the only
+place CoinGecko is used — perps data still comes from Phoenix, prediction
+markets from the PREDICT program on devnet.
+
+## How Solana is used
+
+The Screener's universe is **Solana pools and tokens only** (network id
+`solana` in every CoinGecko call; the search route filters to `solana_*`
+pool ids). It sits inside a terminal whose Solana integration is:
+
+- **Perps:** Phoenix perps program on mainnet (live market data via the
+  Phoenix REST API; paper trading priced off live marks).
+- **Prediction markets:** PREDICT pm-AMM program on devnet — real on-chain
+  swaps with a burner wallet (see "Verified end-to-end on devnet").
+- **Wallet:** the existing Wallet Standard connect (Phantom/Solflare)
+  still works from the WalletBar on every tab, including Screener.
+- The Screener itself is read-only market data — it never moves funds and
+  needs no wallet.
+
+## What was built from Dec 1
+
+Everything under the Screener tab, built Dec 4, 2026 (the rest of the app
+was built Dec 1–4 for the Solana Perps hackathon):
+
+- `lib/coingecko.ts` — server-only CoinGecko Pro API client (8s default
+  timeout, 5s for token info; 30s response cache; 404 vs unreachable
+  distinguished so a down API reports "unreachable" instead of "not found").
+- `lib/screener.ts` — the risk engine (0–100 score, Low/Medium/High
+  verdict, per-factor points + explanations).
+- `app/api/screener/{pools,token,search,basis}/route.ts` — four server
+  routes; `pools` caches 60s in-memory.
+- `components/ScreenerPanel.tsx` — the Screener tab UI (table, search,
+  token detail, basis strip, decision log in localStorage).
+- `scripts/verify-screener.py` — headless-browser verification of the tab.
+- README sections: this Screener section, "How CoinGecko API is used",
+  "How Solana is used", and this section; `.env.example`; 3 screenshots
+  under `public/screenshots/`.
 
 ## Demo video (1:31, no audio)
 
@@ -38,15 +149,25 @@ one-tap demo wallet → real devnet Buy YES (on-chain) → create a market
 
 ```bash
 pnpm install
+cp .env.example .env.local   # add your CoinGecko API key (Screener tab)
 pnpm dev        # http://localhost:3000
 # or
 pnpm build && pnpm start
 ```
 
-No API keys needed. Phoenix data comes from the public
-`perp-api.phoenix.trade` REST API; prediction markets run on Solana devnet
-(program `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`, mock USDC
+No API keys needed for the Perps / Prediction Markets tabs. Phoenix data
+comes from the public `perp-api.phoenix.trade` REST API; prediction markets
+run on Solana devnet (program
+`GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`, mock USDC
 `3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ`).
+
+**Screener tab:** needs a CoinGecko API key in `.env.local` as
+`COINGECKO_API_KEY` (see `.env.example`). Without it the Screener routes
+return 503 and the tab shows a setup message; everything else still works.
+Get a free key via the Superteam Long Tail access form
+(`https://gcko.io/cxmon0n`, Analyst plan, free until Dec 31, 2026) or any
+CoinGecko Pro key. The key is read server-side only — never put it in a
+`NEXT_PUBLIC_*` variable.
 
 ## Stack
 

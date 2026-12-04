@@ -5,6 +5,7 @@ import PerpsPanel from "@/components/PerpsPanel";
 import PredictPanel from "@/components/PredictPanel";
 import PortfolioPanel from "@/components/PortfolioPanel";
 import InsightsPanel from "@/components/InsightsPanel";
+import ScreenerPanel from "@/components/ScreenerPanel";
 import WalletBar from "@/components/WalletBar";
 import { SolanaProvider } from "@/lib/solana-client";
 import type { PerpRow } from "@/lib/phoenix";
@@ -16,11 +17,12 @@ import {
 } from "@/lib/predict";
 import { buildInsights, type Insight } from "@/lib/insights";
 
-type Tab = "perps" | "predict" | "portfolio" | "signals";
+type Tab = "perps" | "predict" | "portfolio" | "signals" | "screener";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "perps", label: "Perps" },
   { id: "predict", label: "Prediction Markets" },
+  { id: "screener", label: "Screener" },
   { id: "portfolio", label: "Portfolio" },
   { id: "signals", label: "Signals" },
 ];
@@ -137,6 +139,7 @@ function Terminal() {
 
         {tab === "perps" && <PerpsPanel rows={rows} marks={marks} onMarks={onMarks} />}
         {tab === "predict" && <PredictPanel onMarkets={onMarkets} />}
+        {tab === "screener" && <ScreenerPanel />}
         {tab === "portfolio" && <PortfolioPanel marks={marks} predictMarkets={predictMarkets} />}
         {tab === "signals" && <InsightsPanel insights={insights} />}
       </main>
@@ -145,8 +148,12 @@ function Terminal() {
         Built for the Solana Perps + Prediction Markets Hackathon (Dec 2026). Perps data: Phoenix
         (mainnet, read-only). Prediction markets: PREDICT pm-AMM on devnet — program{" "}
         <span className="font-mono">GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y</span>. Paper
-        trading uses virtual money; prediction-market trades use free devnet test mUSDC. Not
-        financial advice.
+        trading uses virtual money; prediction-market trades use free devnet test mUSDC. Screener
+        data by{" "}
+        <a className="underline" href="https://www.coingecko.com/" target="_blank" rel="noreferrer">
+          CoinGecko
+        </a>{" "}
+        (Long Tail hackathon entry, Dec 2026). Not financial advice.
       </footer>
     </div>
   );

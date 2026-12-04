@@ -40,11 +40,8 @@ Built Dec 1–8, 2026, during the hackathon. Solo builder (Miqbana19).
 - Demo video (1:31, 1280x720, no audio): `perppredict-demo.mp4`
   (in `~/workspace/hackathons/` — **upload to YouTube unlisted first, then
   paste that link**; the mp4 itself is not a submittable link)
-- Live demo: the app runs on `pnpm build && pnpm start` (port 3102 on the
-  dev VM, not publicly reachable). **Vercel deploy is NOT done yet** — the
-  Vercel connector is not authorized in this environment, so it needs the
-  Vercel account connected first (run `vercel authorize-url`, approve, then
-  deploy from this repo). Once deployed, paste the public URL here.
+- Live demo (production, Vercel): https://solana-perps-terminal.vercel.app/
+  (deployed Dec 4, 2026 from commit a3ad34f, GitHub Miqbana19/solana-perps-terminal, main). HTTP 200 verified.
 - Demo wallet (devnet, pre-funded 0.5 SOL + **1,000 mUSDC** — topped up to
   exactly 1,000 on Dec 4 via on-chain transfer from the test wallet, tx
   `4bU5BUmi3cadRYzGruu6KbHLFyabXeCWFQEEcmpEqjGjrcmp5cCHZCtQgMQecybacs6BHMbytVwiLKrnGBwFPo3F`): `27i9cz3iPFakoAgUTeMipe38kEzTz7HeST5LigbYWeZj`
@@ -63,7 +60,7 @@ Built Dec 1–8, 2026, during the hackathon. Solo builder (Miqbana19).
 
 - [ ] Upload `perppredict-demo.mp4` to YouTube (unlisted) — needs the
       user's Google account in a browser.
-- [ ] (Optional but recommended) Deploy to Vercel for a public demo URL.
+- [x] Deploy to Vercel for a public demo URL — DONE Dec 4: https://solana-perps-terminal.vercel.app/ (READY, HTTP 200).
 - [ ] Register on hackathons.solana.com (GitHub sign-in).
 - [ ] Submit Project: GitHub link + video link (+ live demo link if deployed),
       description above, solo team.

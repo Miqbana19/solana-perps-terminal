@@ -100,6 +100,15 @@ Real transactions, wallet `6fYkppWXo9eevaupfNLwxdKHauTTxAkdpeieLi8EZj1r`
   zero console errors. Full log: [`VERIFICATION-devnet.md`](VERIFICATION-devnet.md).
   Verification scripts: [`scripts/verify-devnet.ts`](scripts/verify-devnet.ts),
   [`scripts/verify-ui.py`](scripts/verify-ui.py).
+- **Wallet connect (Dec 4):** the WalletBar connect → address badge →
+  disconnect flow was verified in headless Chromium with an injected Wallet
+  Standard wallet (discovery, connect, truncated address display, disconnect
+  all pass). A real Phantom/Solflare extension could not be installed in this
+  VM — the egress proxy refuses the Chrome Web Store update endpoint
+  (`clients2.google.com:443` → 403) — but the app follows the Wallet
+  Standard spec exactly, and Phantom registers through the same
+  `wallet-standard:register-wallet` / `app-ready` handshake, so a judge with
+  Phantom installed will see a “Connect Phantom” button and the same flow.
 
 ## Known limitations
 
@@ -108,9 +117,16 @@ Real transactions, wallet `6fYkppWXo9eevaupfNLwxdKHauTTxAkdpeieLi8EZj1r`
   fresh burner wallet cannot pay transaction fees until it holds devnet SOL.
   The shared demo wallet above is the workaround until the faucet reserve
   refills.
-- Phoenix trading is paper-only in this build (mainnet program, real USDC
-  required). On-chain Phoenix orders via the Rise SDK are the natural next
-  step.
+- Phoenix trading is paper-only in this build — and that is a deliberate,
+  verified limit, not a TODO: Phoenix perps is **mainnet-only**. There is no
+  devnet deployment of the Phoenix perps program or markets (verified Dec 4
+  against the official docs at docs.phoenix.trade, the Rise SDK
+  `@ellipsis-labs/rise` 0.12.1, and the `phoenix` integration skill: zero
+  mentions of devnet anywhere; the SDK and docs target mainnet only). Real
+  perps orders therefore cannot be placed on devnet at all, and mainnet
+  orders would need real USDC plus Phoenix Flight activation. So the perps
+  panel is honestly labeled “paper trading only” and prices simulated
+  positions off live Phoenix marks.
 - Prediction-market resolution is manual (the market creator resolves it);
   there is no oracle yet.
 

@@ -73,3 +73,55 @@ New keypair `27i9cz3iPFakoAgUTeMipe38kEzTz7HeST5LigbYWeZj`, funded:
 Verified Dec 5: LONG SOL $100 @ 5x opened, virtual balance $9,980, equity
 $10,000, position visible in Portfolio. Phoenix data is mainnet read-only;
 perps trading is paper-only in this build.
+
+## Strengthening — Dec 4, 2026 (post-review fixes)
+
+The Dec 4 review rated four areas weak. Each was addressed:
+
+### 1. Wallet connect — TESTED (was 5/10, now verified)
+- A real Phantom/Solflare extension could **not** be installed in this VM:
+  the egress proxy refuses the Chrome Web Store update endpoint
+  (`CONNECT clients2.google.com:443` → 403), and chrome-stats is unreachable.
+- Instead the WalletBar flow was tested end-to-end in headless Chromium with
+  an injected Wallet Standard wallet (throwaway keypair
+  `4rLamNE9X9si25MCy52wdf1HTC2MaYcZoNjuXp5tC9X4`, no funds): discovery →
+  “Connect Test Wallet” button → connect → address badge `4rLa…C9X4` →
+  Disconnect → back to connect. **PASS**, zero app errors.
+  Script: `/tmp/test-wallet-connect.py` (ephemeral); screenshot
+  `/tmp/wallet-connected.png` (ephemeral).
+- The injection follows the Wallet Standard spec exactly (register event
+  detail is a callback `(api) => api.register(wallet)`, plus the
+  `app-ready` handshake). Phantom registers through the same handshake, so a
+  judge with Phantom installed will see “Connect Phantom” and the same flow.
+  The one gap: Phantom's own approval popup UI was not exercised (it is
+  Phantom's code, not the app's).
+
+### 2. Real perps trading — NOT ACHIEVABLE on devnet (was 3/10, now documented)
+- Phoenix perps is **mainnet-only**: there is no devnet deployment of the
+  Phoenix perps program or markets. Verified Dec 4: zero mentions of devnet
+  in the official docs index (`docs.phoenix.trade/llms.txt`), the on-chain
+  programs docs, and the Rise SDK `@ellipsis-labs/rise` 0.12.1 (no devnet
+  references in the package at all). The `phoenix` integration skill
+  (sendaifun, installed Dec 4 at `~/workspace/custom-skills/phoenix/`) also
+  targets mainnet only.
+- Mainnet orders would need real USDC plus Phoenix Flight activation — out of
+  scope for this hackathon build. So the perps panel is now explicitly labeled
+  “paper trading only” with the reason shown in the UI, and the README
+  documents the finding. Nothing is faked: the panel simulates against live
+  Phoenix marks and says so.
+
+### 3. Demo wallet top-up — DONE (was ~725 mUSDC, now exactly 1,000)
+- The pm-AMM faucet refused a fresh claim (1 claim/hour/wallet; “try again
+  in 33 min”), so the top-up was done as an on-chain SPL transfer instead:
+  275 mUSDC from the test wallet to the demo wallet.
+  Tx `4bU5BUmi3cadRYzGruu6KbHLFyabXeCWFQEEcmpEqjGjrcmp5cCHZCtQgMQecybacs6BHMbytVwiLKrnGBwFPo3F`
+  — https://explorer.solana.com/tx/4bU5BUmi3cadRYzGruu6KbHLFyabXeCWFQEEcmpEqjGjrcmp5cCHZCtQgMQecybacs6BHMbytVwiLKrnGBwFPo3F?cluster=devnet
+- Demo wallet after: **1,000 mUSDC**, 0.505 SOL. Test wallet after: 674.79 mUSDC.
+
+### 4. Public demo URL (Vercel) — BLOCKED on account authorization (was 0/10)
+- The Vercel connector in this environment is **not connected**
+  (`vercel status` → `not_connected`, “no vercel config found”). Deploying
+  needs the Vercel account authorized first (run `vercel authorize-url` and
+  approve in the browser), then a deploy from this repo. The repo is
+  deploy-ready: production build passes (`next build`, Dec 4) and the app
+  serves HTTP 200 on port 3102. This step is for the parent agent / user.

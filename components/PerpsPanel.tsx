@@ -134,11 +134,15 @@ export default function PerpsPanel({
       {/* Markets table */}
       <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
-          <h2 className="font-semibold">Phoenix perps — live (mainnet data)</h2>
+          <h2 className="font-semibold">Phoenix perps — live data · paper trading only</h2>
           <span className="text-xs text-zinc-400">
             {crypto.length} crypto · {rwa.length} equities &amp; commodities
           </span>
         </div>
+        <p className="px-4 py-2 text-xs text-zinc-500 border-b border-zinc-800">
+          Phoenix perps runs on mainnet only (no devnet market), so orders here are simulated
+          against live Phoenix prices — no real money moves and no on-chain order is placed.
+        </p>
         <div className="max-h-[560px] overflow-auto">
           <table className="w-full text-sm">
             <thead className="sticky top-0 bg-zinc-950 text-zinc-400 text-xs">

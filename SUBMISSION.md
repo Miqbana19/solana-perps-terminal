@@ -41,10 +41,13 @@ Built Dec 1–8, 2026, during the hackathon. Solo builder (Miqbana19).
   (in `~/workspace/hackathons/` — **upload to YouTube unlisted first, then
   paste that link**; the mp4 itself is not a submittable link)
 - Live demo: the app runs on `pnpm build && pnpm start` (port 3102 on the
-  dev VM, not publicly reachable). Optional: deploy to Vercel (`vercel`
-  import from the GitHub repo) for a public demo URL before submitting.
-- Demo wallet (devnet, pre-funded 0.5 SOL + 1,000 mUSDC — topped back up
-  Dec 7 after video runs): `27i9cz3iPFakoAgUTeMipe38kEzTz7HeST5LigbYWeZj`
+  dev VM, not publicly reachable). **Vercel deploy is NOT done yet** — the
+  Vercel connector is not authorized in this environment, so it needs the
+  Vercel account connected first (run `vercel authorize-url`, approve, then
+  deploy from this repo). Once deployed, paste the public URL here.
+- Demo wallet (devnet, pre-funded 0.5 SOL + **1,000 mUSDC** — topped up to
+  exactly 1,000 on Dec 4 via on-chain transfer from the test wallet, tx
+  `4bU5BUmi3cadRYzGruu6KbHLFyabXeCWFQEEcmpEqjGjrcmp5cCHZCtQgMQecybacs6BHMbytVwiLKrnGBwFPo3F`): `27i9cz3iPFakoAgUTeMipe38kEzTz7HeST5LigbYWeZj`
   — judges click “Use the shared demo wallet” on the Prediction Markets tab.
 
 ## Verification (all on devnet, see VERIFICATION-devnet.md)

@@ -37,9 +37,7 @@ Built Dec 1–8, 2026, during the hackathon. Solo builder (Miqbana19).
 ## Links
 
 - GitHub (public): https://github.com/Miqbana19/solana-perps-terminal
-- Demo video (1:31, 1280x720, no audio): `perppredict-demo.mp4`
-  (in `~/workspace/hackathons/` — **upload to YouTube unlisted first, then
-  paste that link**; the mp4 itself is not a submittable link)
+- Demo video (1:31, 1280x720, no audio, UNLISTED, channel miqbana): https://www.youtube.com/watch?v=aJongEfiJaI (uploaded Dec 4, 2026).
 - Live demo (production, Vercel): https://solana-perps-terminal.vercel.app/
   (deployed Dec 4, 2026 from commit a3ad34f, GitHub Miqbana19/solana-perps-terminal, main). HTTP 200 verified.
 - Demo wallet (devnet, pre-funded 0.5 SOL + **1,000 mUSDC** — topped up to
@@ -58,8 +56,7 @@ Built Dec 1–8, 2026, during the hackathon. Solo builder (Miqbana19).
 
 ## Submission checklist
 
-- [ ] Upload `perppredict-demo.mp4` to YouTube (unlisted) — needs the
-      user's Google account in a browser.
+- [x] Upload `perppredict-demo.mp4` to YouTube (unlisted) — DONE Dec 4: https://www.youtube.com/watch?v=aJongEfiJaI (channel miqbana, unlisted).
 - [x] Deploy to Vercel for a public demo URL — DONE Dec 4: https://solana-perps-terminal.vercel.app/ (READY, HTTP 200).
 - [ ] Register on hackathons.solana.com (GitHub sign-in).
 - [ ] Submit Project: GitHub link + video link (+ live demo link if deployed),

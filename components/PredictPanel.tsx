@@ -8,11 +8,32 @@ import { quoteSwap, minOutput } from "@/lib/pm-amm/pm-amm-helpers";
 import type { SwapDirection } from "@pm-amm/sdk";
 import {
   listPredictMarkets,
+  fetchPredictMarketsByPda,
   marketBalances,
   formatCountdown,
   readOnlyClient,
   type PredictMarket,
 } from "@/lib/predict";
+
+/** PDAs of markets this browser created (localStorage) — shown first. */
+const MY_MARKETS_KEY = "perp-terminal-my-markets";
+function loadMyMarketPdas(): string[] {
+  try {
+    const raw = localStorage.getItem(MY_MARKETS_KEY);
+    const arr = raw ? (JSON.parse(raw) as unknown) : [];
+    return Array.isArray(arr) ? arr.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+function saveMyMarketPda(pda: string) {
+  try {
+    const list = loadMyMarketPdas();
+    if (!list.includes(pda)) localStorage.setItem(MY_MARKETS_KEY, JSON.stringify([pda, ...list].slice(0, 20)));
+  } catch {
+    // storage unavailable — the market just won't be pinned.
+  }
+}
 
 function fmtPct(p: number): string {
   return `${(p * 100).toFixed(1)}%`;
@@ -75,8 +96,19 @@ export default function PredictPanel({ onMarkets }: { onMarkets: (m: PredictMark
     try {
       const client = readOnlyClient();
       const list = await listPredictMarkets(client);
-      setMarkets(list);
-      onMarkets(list);
+      // Pin this browser's own markets first: a created market has a 7-day
+      // duration, so it sorts last and is cut by the 100-cap otherwise.
+      let mine: PredictMarket[] = [];
+      try {
+        const pdas = loadMyMarketPdas().map((s) => new PublicKey(s));
+        mine = await fetchPredictMarketsByPda(client, pdas);
+      } catch {
+        mine = [];
+      }
+      const seen = new Set(mine.map((m) => m.pda.toBase58()));
+      const merged = [...mine, ...list.filter((m) => !seen.has(m.pda.toBase58()))];
+      setMarkets(merged);
+      onMarkets(merged);
       setErr(null);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "failed to load markets");
@@ -177,6 +209,7 @@ export default function PredictPanel({ onMarkets }: { onMarkets: (m: PredictMark
         initialPriceBps: 5000,
         depositUsdc: 50,
       });
+      saveMyMarketPda(marketPda);
       await burner.refresh();
       await refreshMarkets();
       setCreateMsg(`Market created: ${marketPda.slice(0, 12)}… — you are its authority and can resolve it after it ends.`);
@@ -229,7 +262,14 @@ export default function PredictPanel({ onMarkets }: { onMarkets: (m: PredictMark
                 className={`w-full text-left px-4 py-3 hover:bg-zinc-900 ${selected?.marketId === m.marketId ? "bg-zinc-900" : ""}`}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <span className="font-medium text-sm leading-snug">{m.name}</span>
+                  <span className="font-medium text-sm leading-snug">
+                    {m.mine && (
+                      <span className="mr-1.5 rounded-full bg-amber-400/20 text-amber-300 px-1.5 py-0.5 text-[10px] font-semibold align-middle">
+                        YOURS
+                      </span>
+                    )}
+                    {m.name}
+                  </span>
                   <span className="shrink-0 rounded-full bg-emerald-500/15 text-emerald-300 px-2 py-0.5 text-xs font-mono">
                     YES {fmtPct(m.price)}
                   </span>

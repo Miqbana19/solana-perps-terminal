@@ -132,10 +132,39 @@ export function predictInsights(markets: PredictMarketView[]): Insight[] {
   return out.slice(0, 5);
 }
 
+/**
+ * Crowded-trade combo: extreme funding AND a big 24h move in the same
+ * direction. One extreme alone is noise; both together mean the crowd is
+ * piled into the move and paying to stay there — the classic squeeze setup.
+ */
+export function crowdedInsights(rows: PerpRow[]): Insight[] {
+  const out: Insight[] = [];
+  for (const r of rows) {
+    const fund = r.fundingAnnualized;
+    const move = r.change24hPct;
+    if (Math.abs(fund) < 10 || Math.abs(move) < 5) continue;
+    if (Math.sign(fund) !== Math.sign(move)) continue;
+    const crowdedLong = fund > 0;
+    out.push({
+      id: `crowd-${r.symbol}`,
+      kind: "skew",
+      severity: Math.abs(fund) > 50 || Math.abs(move) >= 10 ? "alert" : "watch",
+      title: `${r.symbol}: crowded ${crowdedLong ? "long" : "short"} — funding ${fund > 0 ? "+" : ""}${fund.toFixed(0)}%/yr, price ${move > 0 ? "+" : ""}${move.toFixed(1)}% in 24h`,
+      detail: crowdedLong
+        ? `Longs are piled in AND paying ${fund.toFixed(0)}%/yr to hold while price runs up. If momentum stalls, longs pay funding on a flat market and unwind together — a long squeeze.`
+        : `Shorts are piled in AND paying ${Math.abs(fund).toFixed(0)}%/yr to hold while price falls. If the down move stalls, shorts pay funding on a flat market and cover together — a short squeeze.`,
+      symbol: r.symbol,
+      at: Date.now(),
+    });
+  }
+  return out.sort((a, b) => (b.severity === "alert" ? 1 : 0) - (a.severity === "alert" ? 1 : 0)).slice(0, 2);
+}
+
 export function buildInsights(rows: PerpRow[], markets: PredictMarketView[]): Insight[] {
   return [
     ...fundingInsights(rows),
     ...momentumInsights(rows),
+    ...crowdedInsights(rows),
     ...volumeInsights(rows),
     ...predictInsights(markets),
   ].slice(0, 8);

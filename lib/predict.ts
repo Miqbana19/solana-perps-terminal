@@ -21,6 +21,21 @@ export interface PredictMarket extends MarketState {
   endTs: number;
   resolved: boolean;
   raw: MarketAccount;
+  /** Created by this browser (stored in localStorage) — shown first. */
+  mine?: boolean;
+}
+
+function toPredictMarket(pda: PublicKey, market: MarketAccount, now: number): PredictMarket {
+  const st = marketState(market, now);
+  return {
+    ...st,
+    pda,
+    marketId: market.marketId?.toString() ?? pda.toBase58().slice(0, 8),
+    name: decodeName(market.name) || `Market ${market.marketId?.toString() ?? ""}`,
+    endTs: market.endTs.toNumber(),
+    resolved: market.resolved,
+    raw: market,
+  };
 }
 
 export function readOnlyClient(rpc = DEVNET_RPC): PmAmmClient {
@@ -47,23 +62,36 @@ export async function listPredictMarkets(
     const pda = acc.publicKey;
     const market = acc.account;
     const st = marketState(market, now);
-    const endTs = market.endTs.toNumber();
-    const name = decodeName(market.name) || `Market ${market.marketId?.toString() ?? ""}`;
     if (!opts.includeExpired && (st.expired || market.resolved)) continue;
-    out.push({
-      ...st,
-      pda,
-      marketId: market.marketId?.toString() ?? pda.toBase58().slice(0, 8),
-      name,
-      endTs,
-      resolved: market.resolved,
-      raw: market,
-    });
+    out.push(toPredictMarket(pda, market, now));
   }
   // Soonest-expiring first (the ones people are trading now), capped so the
   // UI stays snappy — devnet holds hundreds of live markets.
   out.sort((a, b) => a.endTs - b.endTs);
   return out.slice(0, 100);
+}
+
+/**
+ * Fetch specific markets by PDA (e.g. the ones this browser created) and
+ * return them as PredictMarket objects. A created market has a 7-day
+ * duration, so it sorts last in listPredictMarkets and is cut by the 100-cap
+ * — fetching it directly is how the UI shows "your markets" first.
+ */
+export async function fetchPredictMarketsByPda(
+  client: PmAmmClient,
+  pdas: PublicKey[],
+): Promise<PredictMarket[]> {
+  if (pdas.length === 0) return [];
+  const accounts = await fetchMarkets(client, pdas);
+  const now = Math.floor(Date.now() / 1000);
+  const out: PredictMarket[] = [];
+  accounts.forEach((m, i) => {
+    if (!m) return;
+    const st = marketState(m, now);
+    if (st.expired || m.resolved) return;
+    out.push({ ...toPredictMarket(pdas[i], m, now), mine: true });
+  });
+  return out;
 }
 
 /** YES/NO token balances for a wallet in one market. */

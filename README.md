@@ -18,8 +18,21 @@ Perps + Prediction Markets Hackathon** (Dec 1–8, 2026; submissions close Dec 8
   (seeded with 50 mUSDC) and resolve it after it ends.
 - **Portfolio:** unified view — paper perps equity + prediction-market positions.
 - **Signals:** rule-based, explainable insights (funding extremes, 24h movers,
-  volume concentration, coin-flip odds, markets expiring soon). Every signal
-  cites the number that triggered it.
+  volume concentration, coin-flip odds, markets expiring soon, and
+  **crowded-trade combos** — extreme funding plus a big 24h move in the same
+  direction, the classic squeeze setup). Every signal cites the number that
+  triggered it.
+- **Your markets:** markets you create are pinned to the top of the list with
+  a YOURS badge (a created market has a 7-day duration, so without pinning it
+  would be cut by the 100 soonest-expiring cap).
+
+## Demo video (1:31, no audio)
+
+`perppredict-demo.mp4` (in `~/workspace/hackathons/`, not in the repo):
+perps live data → paper trade LONG SOL $100 @ 5x → prediction markets →
+one-tap demo wallet → real devnet Buy YES (on-chain) → create a market
+(pinned YOURS) → Portfolio → Signals. Recorded with Playwright
+([`scripts/record-demo.py`](scripts/record-demo.py)).
 
 ## How to run
 

@@ -1,0 +1,142 @@
+// Rule-based "AI insights" — transparent, explainable signals computed from
+// live Phoenix + pm-AMM data. No black box: every insight cites the number
+// that triggered it.
+
+import type { PerpRow } from "./phoenix";
+
+export interface Insight {
+  id: string;
+  kind: "funding" | "momentum" | "odds" | "expiry" | "volume" | "skew";
+  severity: "info" | "watch" | "alert";
+  title: string;
+  detail: string;
+  symbol?: string;
+  at: number;
+}
+
+export function fundingInsights(rows: PerpRow[]): Insight[] {
+  const out: Insight[] = [];
+  const sorted = [...rows].sort((a, b) => Math.abs(b.fundingAnnualized) - Math.abs(a.fundingAnnualized));
+  for (const r of sorted.slice(0, 3)) {
+    if (Math.abs(r.fundingAnnualized) < 5) continue;
+    const longsPay = r.fundingAnnualized > 0;
+    out.push({
+      id: `fund-${r.symbol}`,
+      kind: "funding",
+      severity: Math.abs(r.fundingAnnualized) > 20 ? "alert" : "watch",
+      title: `${r.symbol}: funding ${r.fundingAnnualized > 0 ? "+" : ""}${r.fundingAnnualized.toFixed(1)}% annualized`,
+      detail: longsPay
+        ? `Longs pay shorts ${Math.abs(r.fundingAnnualized).toFixed(1)}%/yr to hold. Crowded long — a long squeeze pays you to be short, but momentum can keep running.`
+        : `Shorts pay longs ${Math.abs(r.fundingAnnualized).toFixed(1)}%/yr to hold. Crowded short — being long earns funding, but a short squeeze can spike price.`,
+      symbol: r.symbol,
+      at: Date.now(),
+    });
+  }
+  return out;
+}
+
+export function momentumInsights(rows: PerpRow[]): Insight[] {
+  const out: Insight[] = [];
+  const movers = [...rows]
+    .filter((r) => Math.abs(r.change24hPct) >= 5)
+    .sort((a, b) => Math.abs(b.change24hPct) - Math.abs(a.change24hPct))
+    .slice(0, 3);
+  for (const r of movers) {
+    out.push({
+      id: `mom-${r.symbol}`,
+      kind: "momentum",
+      severity: Math.abs(r.change24hPct) >= 10 ? "alert" : "watch",
+      title: `${r.symbol} ${r.change24hPct > 0 ? "up" : "down"} ${Math.abs(r.change24hPct).toFixed(1)}% in 24h`,
+      detail: `Mark $${r.markPrice.toLocaleString()} on $${(r.volumeUsd24h / 1e6).toFixed(1)}M daily volume. ${
+        r.change24hPct > 0
+          ? "Strong up move — check funding before chasing; a hot market can reverse fast."
+          : "Sharp down move — forced sellers may still be active; watch for a relief bounce or further flush."
+      }`,
+      symbol: r.symbol,
+      at: Date.now(),
+    });
+  }
+  return out;
+}
+
+export function volumeInsights(rows: PerpRow[]): Insight[] {
+  const out: Insight[] = [];
+  const totalVol = rows.reduce((a, r) => a + r.volumeUsd24h, 0);
+  const top = rows[0];
+  if (top && totalVol > 0) {
+    const share = (top.volumeUsd24h / totalVol) * 100;
+    out.push({
+      id: "vol-top",
+      kind: "volume",
+      severity: "info",
+      title: `${top.symbol} leads Phoenix volume at $${(top.volumeUsd24h / 1e6).toFixed(1)}M (${share.toFixed(0)}% of tracked)`,
+      detail: `Total tracked 24h volume $${(totalVol / 1e6).toFixed(1)}M across ${rows.length} markets. Liquidity concentrates where the crowd is — tighter spreads, easier fills.`,
+      symbol: top.symbol,
+      at: Date.now(),
+    });
+  }
+  return out;
+}
+
+export interface PredictMarketView {
+  pda: string;
+  marketId: string;
+  name: string;
+  price: number; // YES price 0..1
+  secondsLeft: number;
+  expired: boolean;
+  resolved: boolean;
+  winner: "yes" | "no" | null;
+}
+
+export function predictInsights(markets: PredictMarketView[]): Insight[] {
+  const out: Insight[] = [];
+  const live = markets.filter((m) => !m.resolved && !m.expired);
+  // Near-coin-flip markets with big moves are interesting; extreme odds are lopsided.
+  for (const m of live) {
+    if (m.price >= 0.45 && m.price <= 0.55) {
+      out.push({
+        id: `odds-${m.marketId}`,
+        kind: "odds",
+        severity: "info",
+        title: `"${m.name}" is a coin flip (${(m.price * 100).toFixed(0)}% YES)`,
+        detail: `The crowd is split. A coin-flip market is where new information moves the price most — watch for news that breaks the tie.`,
+        at: Date.now(),
+      });
+    } else if (m.price >= 0.9 || m.price <= 0.1) {
+      out.push({
+        id: `odds-${m.marketId}`,
+        kind: "odds",
+        severity: "watch",
+        title: `"${m.name}" is lopsided (${(m.price * 100).toFixed(0)}% YES)`,
+        detail: `The market is near-certain. Buying the favorite pays little; the underdog pays ~${(1 / Math.max(m.price, 0.01)).toFixed(1)}x if wrong — only if you genuinely disagree with the crowd.`,
+        at: Date.now(),
+      });
+    }
+  }
+  // Expiring soon
+  const soon = live
+    .filter((m) => m.secondsLeft > 0 && m.secondsLeft < 3600)
+    .sort((a, b) => a.secondsLeft - b.secondsLeft)
+    .slice(0, 2);
+  for (const m of soon) {
+    out.push({
+      id: `exp-${m.marketId}`,
+      kind: "expiry",
+      severity: "alert",
+      title: `"${m.name}" expires in ${Math.max(1, Math.round(m.secondsLeft / 60))} min`,
+      detail: `Price ${(m.price * 100).toFixed(0)}% YES. Near expiry the pm-AMM pulls liquidity — prices can swing hard on small trades. Trade size accordingly.`,
+      at: Date.now(),
+    });
+  }
+  return out.slice(0, 5);
+}
+
+export function buildInsights(rows: PerpRow[], markets: PredictMarketView[]): Insight[] {
+  return [
+    ...fundingInsights(rows),
+    ...momentumInsights(rows),
+    ...volumeInsights(rows),
+    ...predictInsights(markets),
+  ].slice(0, 8);
+}

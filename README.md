@@ -1,36 +1,71 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PerpPredict — Solana Perps + Prediction Markets Terminal
 
-## Getting Started
+One dashboard for Solana perps and prediction markets. Built for the **Solana
+Perps + Prediction Markets Hackathon** (Dec 1–8, 2026; submissions close Dec 8,
+4:00pm ET). Prize pool $51,000 ($50,000 main track).
 
-First, run the development server:
+## What it is
+
+- **Perps (Phoenix, live mainnet data):** browse 115 perp markets (crypto +
+  equities/commodities), mark prices, 24h change, funding rates, open interest,
+  volume, live order books. **Paper trade** them risk-free with $10,000 virtual
+  money — Phoenix perps are mainnet-only (real USDC), so the terminal prices
+  paper positions off live Phoenix marks.
+- **Prediction markets (PREDICT pm-AMM, devnet, real on-chain trading):**
+  browse live pm-AMM markets, see YES/NO odds, and trade in **one tap with a
+  burner wallet** — the wallet is created in your browser and funded
+  automatically (1,000 test mUSDC). You can also **create your own market**
+  (seeded with 50 mUSDC) and resolve it after it ends.
+- **Portfolio:** unified view — paper perps equity + prediction-market positions.
+- **Signals:** rule-based, explainable insights (funding extremes, 24h movers,
+  volume concentration, coin-flip odds, markets expiring soon). Every signal
+  cites the number that triggered it.
+
+## How to run
 
 ```bash
-npm run dev
+pnpm install
+pnpm dev        # http://localhost:3000
 # or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm build && pnpm start
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+No API keys needed. Phoenix data comes from the public
+`perp-api.phoenix.trade` REST API; prediction markets run on Solana devnet
+(program `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`, mock USDC
+`3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ`).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Stack
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Next.js 16 (App Router) + React 19 + TypeScript + Tailwind 4
+- `@solana/kit` 8 (wallet connection via `@solana/kit-plugin-wallet` +
+  `@solana/react`, transaction v1)
+- `@pm-amm/sdk` 0.2.0 (PREDICT pm-AMM) + `@solana/web3.js` v1 + `@anchor-lang/core`
+- Phoenix perps via REST (`@ellipsis-labs/rise` installed for future order
+  building; reads use the public REST API)
 
-## Learn More
+## Why this product
 
-To learn more about Next.js, take a look at the following resources:
+Perps and prediction markets already trade on Solana, but they live in
+separate apps. PerpPredict puts them in one terminal: practice perps
+risk-free against live prices, trade prediction markets for real on devnet
+with one tap, and see both in one portfolio with signals that explain
+themselves. The wedge: **one dashboard, two markets, zero setup** — a judge
+opens the URL and trades in one tap, no wallet install, no devnet setup.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Known limitations
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- **Devnet SOL:** the pm-AMM faucet currently drips test mUSDC but no SOL
+  (`solSkipped: "reserve"`), and the public devnet RPC faucet is closed, so a
+  fresh burner wallet cannot pay transaction fees until it holds devnet SOL.
+  The terminal shows the faucet status; a pre-funded demo wallet is the
+  workaround until the faucet reserve refills.
+- Phoenix trading is paper-only in this build (mainnet program, real USDC
+  required). On-chain Phoenix orders via the Rise SDK are the natural next
+  step.
+- Prediction-market resolution is manual (the market creator resolves it);
+  there is no oracle yet.
 
-## Deploy on Vercel
+## License
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+MIT

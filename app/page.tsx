@@ -1,69 +1,138 @@
-import Image from "next/image";
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import PerpsPanel from "@/components/PerpsPanel";
+import PredictPanel from "@/components/PredictPanel";
+import PortfolioPanel from "@/components/PortfolioPanel";
+import InsightsPanel from "@/components/InsightsPanel";
+import WalletBar from "@/components/WalletBar";
+import { SolanaProvider } from "@/lib/solana-client";
+import type { PerpRow } from "@/lib/phoenix";
+import type { PredictMarket } from "@/lib/predict";
+import { buildInsights, type Insight } from "@/lib/insights";
+
+type Tab = "perps" | "predict" | "portfolio" | "signals";
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: "perps", label: "Perps" },
+  { id: "predict", label: "Prediction Markets" },
+  { id: "portfolio", label: "Portfolio" },
+  { id: "signals", label: "Signals" },
+];
+
+function Terminal() {
+  const [tab, setTab] = useState<Tab>("perps");
+  const [rows, setRows] = useState<PerpRow[]>([]);
+  const [rowsErr, setRowsErr] = useState<string | null>(null);
+  const [marks, setMarks] = useState<Record<string, number>>({});
+  const [predictMarkets, setPredictMarkets] = useState<PredictMarket[]>([]);
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
+
+  const loadRows = useCallback(async () => {
+    try {
+      const res = await fetch("/api/phoenix/markets");
+      if (!res.ok) throw new Error(`Phoenix ${res.status}`);
+      const d = (await res.json()) as { rows: PerpRow[]; updatedAt: number };
+      setRows(d.rows);
+      setUpdatedAt(d.updatedAt);
+      setRowsErr(null);
+    } catch (e) {
+      setRowsErr(e instanceof Error ? e.message : "Phoenix unavailable");
+    }
+  }, []);
+
+  useEffect(() => {
+    loadRows();
+    const t = setInterval(loadRows, 15000);
+    return () => clearInterval(t);
+  }, [loadRows]);
+
+  const onMarkets = useCallback((m: PredictMarket[]) => setPredictMarkets(m), []);
+  const onMarks = useCallback((m: Record<string, number>) => setMarks(m), []);
+
+  const insights: Insight[] = useMemo(() => {
+    const pm = predictMarkets.map((m) => ({
+      pda: m.pda.toBase58(),
+      marketId: m.marketId,
+      name: m.name,
+      price: m.price,
+      secondsLeft: m.secondsLeft,
+      expired: m.expired,
+      resolved: m.resolved,
+      winner: m.winner,
+    }));
+    return buildInsights(rows, pm);
+  }, [rows, predictMarkets]);
+
+  return (
+    <div className="min-h-screen bg-black text-zinc-100">
+      <header className="sticky top-0 z-10 border-b border-zinc-800 bg-black/90 backdrop-blur">
+        <div className="mx-auto max-w-7xl px-4 py-3 flex flex-wrap items-center gap-3">
+          <div>
+            <h1 className="text-lg font-bold leading-none">
+              Perp<span className="text-emerald-400">Predict</span>{" "}
+              <span className="text-xs font-normal text-zinc-400">Solana terminal</span>
+            </h1>
+            <p className="text-xs text-zinc-500 mt-1">
+              Phoenix perps + pm-AMM prediction markets, one dashboard
+            </p>
+          </div>
+          <nav className="ml-auto flex gap-1">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => setTab(t.id)}
+                className={`rounded-full px-3 py-1.5 text-sm font-medium ${
+                  tab === t.id ? "bg-white text-black" : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+                }`}
+              >
+                {t.label}
+                {t.id === "signals" && insights.length > 0 && (
+                  <span className="ml-1 rounded-full bg-rose-500 px-1.5 text-[10px] text-white">
+                    {insights.length}
+                  </span>
+                )}
+              </button>
+            ))}
+          </nav>
+          <WalletBar />
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-7xl px-4 py-4">
+        {rowsErr && (
+          <div className="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm text-amber-200">
+            Phoenix data: {rowsErr} — retrying every 15s.
+          </div>
+        )}
+        {updatedAt && (
+          <p className="mb-3 text-xs text-zinc-500">
+            Phoenix data updated {new Date(updatedAt).toLocaleTimeString()} · refreshes every 15s ·
+            perps are paper-traded (mainnet program), prediction markets trade live on devnet.
+          </p>
+        )}
+
+        {tab === "perps" && <PerpsPanel rows={rows} marks={marks} onMarks={onMarks} />}
+        {tab === "predict" && <PredictPanel onMarkets={onMarkets} />}
+        {tab === "portfolio" && <PortfolioPanel marks={marks} predictMarkets={predictMarkets} />}
+        {tab === "signals" && <InsightsPanel insights={insights} />}
+      </main>
+
+      <footer className="mx-auto max-w-7xl px-4 pb-6 text-xs text-zinc-600 leading-relaxed">
+        Built for the Solana Perps + Prediction Markets Hackathon (Dec 2026). Perps data: Phoenix
+        (mainnet, read-only). Prediction markets: PREDICT pm-AMM on devnet — program{" "}
+        <span className="font-mono">GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y</span>. Paper
+        trading uses virtual money; prediction-market trades use free devnet test mUSDC. Not
+        financial advice.
+      </footer>
+    </div>
+  );
+}
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <SolanaProvider>
+      <Terminal />
+    </SolanaProvider>
   );
 }

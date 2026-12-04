@@ -1,10 +1,15 @@
 # Submission package — Solana Perps + Prediction Markets Hackathon
 
-**Status: READY TO SUBMIT.** Register + Submit Project on
-https://hackathons.solana.com/hackathons/perps-and-prediction-markets
-before **Dec 9, 2026, 04:00 WIB** (Dec 8, 4:00pm ET). Submission needs a
-live browser (GitHub OAuth on the hackathon site) — it cannot be done by a
-background agent.
+**Status: SUBMITTED Dec 4, 2026, 18:10 WIB.** Submitted by the user from
+Phantom's in-app browser (Google sign-in as muhammadiqbalmaulana588@gmail.com
++ Phantom wallet 6CAPPpT7kDbBmykB8waSfgDgg2dHv5KqxJ6i9tZQY6c7 linked).
+Bounty track selected: "Best use of the pm-AMM by PREDICT". Judging through
+Dec 15. Edits allowed until submissions close **Dec 9, 2026, 04:00 WIB**
+(Dec 8, 4:00pm ET). Note: hackathons.solana.com has NO GitHub sign-in —
+only wallet / Google / email magic link — and submitting requires linking a
+Solana wallet (a wallet extension in the browser, or Phantom's in-app
+browser); the standalone Phantom phone app is NOT detected by the Muse
+in-app/cloud browsers.
 
 ## Project
 
@@ -58,7 +63,8 @@ Built Dec 1–8, 2026, during the hackathon. Solo builder (Miqbana19).
 
 - [x] Upload `perppredict-demo.mp4` to YouTube (unlisted) — DONE Dec 4: https://www.youtube.com/watch?v=aJongEfiJaI (channel miqbana, unlisted).
 - [x] Deploy to Vercel for a public demo URL — DONE Dec 4: https://solana-perps-terminal.vercel.app/ (READY, HTTP 200).
-- [ ] Register on hackathons.solana.com (GitHub sign-in).
-- [ ] Submit Project: GitHub link + video link (+ live demo link if deployed),
-      description above, solo team.
-- [ ] Confirm the submission shows on the hackathon page before the deadline.
+- [x] Register on hackathons.solana.com (Google sign-in as muhammadiqbalmaulana588@gmail.com) — DONE Dec 4.
+- [x] Submit Project: GitHub link + video link + live demo link,
+      description above, solo team — DONE Dec 4, 18:10 WIB, from Phantom's
+      in-app browser. Bounty track: "Best use of the pm-AMM by PREDICT".
+- [x] Confirm the submission shows on the hackathon page before the deadline — DONE: "Project submitted" confirmation shown Dec 4, 18:10 WIB.

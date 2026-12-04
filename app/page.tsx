@@ -8,7 +8,11 @@ import InsightsPanel from "@/components/InsightsPanel";
 import WalletBar from "@/components/WalletBar";
 import { SolanaProvider } from "@/lib/solana-client";
 import type { PerpRow } from "@/lib/phoenix";
-import type { PredictMarket } from "@/lib/predict";
+import {
+  listPredictMarkets,
+  readOnlyClient,
+  type PredictMarket,
+} from "@/lib/predict";
 import { buildInsights, type Insight } from "@/lib/insights";
 
 type Tab = "perps" | "predict" | "portfolio" | "signals";
@@ -46,6 +50,23 @@ function Terminal() {
     const t = setInterval(loadRows, 15000);
     return () => clearInterval(t);
   }, [loadRows]);
+
+  // Fetch prediction markets at the app level (not only when the Predict tab
+  // is open) so Portfolio + Signals always have live pm-AMM data.
+  const loadPredict = useCallback(async () => {
+    try {
+      const list = await listPredictMarkets(readOnlyClient());
+      setPredictMarkets(list);
+    } catch {
+      // PredictPanel shows its own error state; the parent keeps stale data.
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPredict();
+    const t = setInterval(loadPredict, 60000);
+    return () => clearInterval(t);
+  }, [loadPredict]);
 
   const onMarkets = useCallback((m: PredictMarket[]) => setPredictMarkets(m), []);
   const onMarks = useCallback((m: Record<string, number>) => setMarks(m), []);

@@ -43,7 +43,16 @@ export default function PerpsPanel({
   const [selected, setSelected] = useState<string>("SOL");
   const [detail, setDetail] = useState<MarketDetail | null>(null);
   const [detailErr, setDetailErr] = useState<string | null>(null);
-  const [paper, setPaper] = useState<PaperState>(() => loadPaper());
+  const [paper, setPaper] = useState<PaperState>({
+    balance: PAPER_START_BALANCE,
+    positions: [],
+    history: [],
+  });
+  // Load persisted paper state after mount so server and client render the
+  // same HTML on first pass (no hydration mismatch).
+  useEffect(() => {
+    setPaper(loadPaper());
+  }, []);
   const [side, setSide] = useState<PaperSide>("long");
   const [sizeUsd, setSizeUsd] = useState("100");
   const [leverage, setLeverage] = useState(5);

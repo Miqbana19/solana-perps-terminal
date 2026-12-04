@@ -4,6 +4,7 @@
 // This is the mainnet-identity wallet: it lets the terminal look up your
 // Phoenix trader state. Prediction-market trading uses the one-tap devnet
 // burner wallet instead (no install needed).
+import { useEffect, useState } from "react";
 import {
   useConnect,
   useConnectedWallet,
@@ -14,11 +15,19 @@ import {
 import { client } from "@/lib/solana-client";
 
 export default function WalletBar() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const wallets = useWallets(client);
   const connected = useConnectedWallet(client);
   const status = useWalletStatus(client);
   const { dispatch: connect, isRunning: connecting } = useConnect(client);
   const { dispatch: disconnect } = useDisconnect(client);
+
+  // Wallet discovery runs only in the browser; render a stable placeholder
+  // until mounted so server and client HTML match (no hydration error).
+  if (!mounted) {
+    return <span className="text-xs text-zinc-400">Connect wallet</span>;
+  }
 
   if (connected) {
     const addr = connected.account.address;

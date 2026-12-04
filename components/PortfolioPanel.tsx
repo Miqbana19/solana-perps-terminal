@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { loadPaper, unrealizedPnl, paperEquity, type PaperState } from "@/lib/paper";
+import { loadPaper, unrealizedPnl, paperEquity, PAPER_START_BALANCE, type PaperState } from "@/lib/paper";
 import type { PredictMarket } from "@/lib/predict";
 
 function fmt(n: number, dp = 2): string {
@@ -15,7 +15,11 @@ export default function PortfolioPanel({
   marks: Record<string, number>;
   predictMarkets: PredictMarket[];
 }) {
-  const [paper, setPaper] = useState<PaperState>(() => loadPaper());
+  const [paper, setPaper] = useState<PaperState>({
+    balance: PAPER_START_BALANCE,
+    positions: [],
+    history: [],
+  });
 
   useEffect(() => {
     setPaper(loadPaper());

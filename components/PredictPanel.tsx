@@ -842,6 +842,20 @@ export default function PredictPanel({ onMarkets }: { onMarkets: (m: PredictMark
                         : "on-chain push (latest price near expiry)"}
                     </dd>
                   </div>
+                  {proof.pyth.vaa && (
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-zinc-500">VAA</dt>
+                      <dd className="font-mono break-all text-right">
+                        {proof.pyth.vaa.slice(0, 24)}…
+                      </dd>
+                    </div>
+                  )}
+                  {proof.pyth.hermesUrl && (
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-zinc-500">Hermes URL</dt>
+                      <dd className="font-mono break-all text-right">{proof.pyth.hermesUrl}</dd>
+                    </div>
+                  )}
                   {proof.pyth.account && (
                     <div className="flex justify-between gap-2">
                       <dt className="text-zinc-500">Feed account</dt>

@@ -15,8 +15,10 @@
  *    Pyth API key: `Authorization: Bearer $PYTH_API_KEY`. Without a key
  *    Hermes answers 401. Get a free key at https://app.pyth.com/signup.
  *    NOTE: in the browser `process.env.PYTH_API_KEY` is always undefined
- *    (only NEXT_PUBLIC_* vars reach the client), so the browser always uses
- *    path 2. A server script can set PYTH_API_KEY to upgrade to Hermes.
+ *    (only NEXT_PUBLIC_* vars reach the client), so the browser asks the
+ *    server /api/pyth-price route for the Hermes proof instead — the key
+ *    stays server-side (see fetchPriceAt). A server script can set
+ *    PYTH_API_KEY to use Hermes directly.
  *
  * 2. ON-CHAIN SPONSORED PUSH (key-free fallback, always available).
  *    Pyth's sponsored push-feed accounts live on Solana and are readable by
@@ -233,10 +235,17 @@ export async function fetchPriceAtHermes(
 
 /**
  * Price proof for `asset` at `publishTime` (a market's endTs).
- * Prefers Hermes (exact price + VAA) when PYTH_API_KEY is set; otherwise
- * reads the sponsored on-chain push account (latest published price, with
- * its actual publishTime recorded in the proof). The proof's `source` field
- * always says which path was used — never silently substitute one for the other.
+ *
+ * Order of attempts:
+ *  1. Server (scripts / API routes): Hermes directly when PYTH_API_KEY is
+ *     set — exact price + VAA.
+ *  2. Browser: the key never reaches the client, so ask our own
+ *     /api/pyth-price route for the Hermes proof; the key stays
+ *     server-side. Falls through on any route failure.
+ *  3. On-chain sponsored push account (latest published price, with its
+ *     actual publishTime recorded in the proof). Always available, key-free.
+ * The proof's `source` field always says which path was used — never
+ * silently substitute one for the other.
  */
 export async function fetchPriceAt(
   asset: string,
@@ -248,6 +257,26 @@ export async function fetchPriceAt(
       return await fetchPriceAtHermes(asset, publishTime);
     } catch (e) {
       console.warn(`Hermes failed (${e instanceof Error ? e.message : e}) — falling back to on-chain push feed`);
+    }
+  }
+  if (typeof window !== "undefined") {
+    try {
+      const res = await fetch(
+        `/api/pyth-price?asset=${encodeURIComponent(asset)}&publishTime=${publishTime}`,
+      );
+      if (res.ok) {
+        const proof = (await res.json()) as PythPriceProof;
+        if (
+          proof &&
+          proof.source === "hermes" &&
+          typeof proof.price === "number" &&
+          typeof proof.publishTime === "number"
+        ) {
+          return proof;
+        }
+      }
+    } catch (e) {
+      console.warn(`Hermes route failed (${e instanceof Error ? e.message : e}) — falling back to on-chain push feed`);
     }
   }
   return readOnChainPrice(asset, connection);

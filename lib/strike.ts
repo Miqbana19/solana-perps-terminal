@@ -117,6 +117,12 @@ export interface StrikeResolveResult {
  * Returns ok:false with the guard decision (never resolves) when the price
  * is stale or low-confidence; the caller must show the reason, not retry
  * blindly. Throws only for non-strike names and RPC/price-fetch failures.
+ *
+ * `proofOverride` (optional): a proof the caller already fetched — e.g. a
+ * server script that pulled the Hermes proof from the deployed
+ * /api/pyth-price route (the Pyth key lives in Vercel, not locally).
+ * When omitted, the proof is fetched via fetchPriceAt (route first in the
+ * browser, Hermes directly on the server, push feed as fallback).
  */
 export async function resolveStrikeMarket(
   client: PmAmmClient,
@@ -124,10 +130,11 @@ export async function resolveStrikeMarket(
   name: string,
   endTs: number,
   connection?: Connection,
+  proofOverride?: PythPriceProof,
 ): Promise<StrikeResolveResult> {
   const parsed = parseStrikeMarket(name);
   if (!parsed) throw new Error("not a Pyth price-strike market");
-  const proof = await fetchPriceAt(parsed.asset, endTs, connection);
+  const proof = proofOverride ?? (await fetchPriceAt(parsed.asset, endTs, connection));
   const decision = evaluateResolveGuard(proof, endTs);
   if (!decision.ok) return { ok: false, proof, decision };
   const side = resolveSide(proof.price, parsed.strike);

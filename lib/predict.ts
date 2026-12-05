@@ -6,7 +6,7 @@
 import { Connection, PublicKey } from "@solana/web3.js";
 import { AnchorProvider, Wallet } from "@anchor-lang/core";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
-import { PmAmmClient, decodeName, type MarketAccount } from "@pm-amm/sdk";
+import { PmAmmClient, decodeName, deriveMarketPda, type MarketAccount } from "@pm-amm/sdk";
 import { DEVNET } from "./pm-amm/burner";
 import { marketState, fetchMarkets, type MarketState } from "./pm-amm/pm-amm-helpers";
 
@@ -159,6 +159,23 @@ export async function fetchPredictMarketsByPda(
     out.push({ ...toPredictMarket(pdas[i], m, now), mine: true });
   });
   return out;
+}
+
+/**
+ * Look a market up by its numeric market ID (e.g. 3104274297096, the number
+ * shown as #ID in the market list). The program derives every market PDA
+ * from its market_id, so the PDA is derived and the account fetched
+ * directly — this works even for expired markets that dropped off the
+ * 100-live list in listPredictMarkets. Returns null when no market exists
+ * at that ID. Read-only; never resolves anything.
+ */
+export async function fetchPredictMarketById(
+  client: PmAmmClient,
+  marketId: bigint,
+): Promise<PredictMarket | null> {
+  const pda = deriveMarketPda(PREDICT_PROGRAM_ID, marketId);
+  const [m] = await fetchPredictMarketsByPda(client, [pda], { includeExpired: true });
+  return m ?? null;
 }
 
 /** YES/NO token balances for a wallet in one market. */

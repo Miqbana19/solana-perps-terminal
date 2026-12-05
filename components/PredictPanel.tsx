@@ -9,6 +9,7 @@ import type { SwapDirection } from "@pm-amm/sdk";
 import {
   listPredictMarkets,
   fetchPredictMarketsByPda,
+  fetchPredictMarketById,
   marketBalances,
   formatCountdown,
   readOnlyClient,
@@ -50,6 +51,30 @@ function saveMyMarketPda(pda: string) {
     if (!list.includes(pda)) localStorage.setItem(MY_MARKETS_KEY, JSON.stringify([pda, ...list].slice(0, 20)));
   } catch {
     // storage unavailable — the market just won't be pinned.
+  }
+}
+
+/** Create tx signatures for markets this browser created (localStorage) — shown in the detail panel when known. */
+const MY_CREATE_SIGS_KEY = "perp-terminal-my-create-sigs";
+function loadMyCreateSigs(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(MY_CREATE_SIGS_KEY);
+    const obj = raw ? (JSON.parse(raw) as unknown) : {};
+    return obj && typeof obj === "object" && !Array.isArray(obj)
+      ? (obj as Record<string, string>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+function saveMyCreateSig(pda: string, sig: string) {
+  try {
+    const sigs = loadMyCreateSigs();
+    if (!sigs[pda]) {
+      localStorage.setItem(MY_CREATE_SIGS_KEY, JSON.stringify({ ...sigs, [pda]: sig }));
+    }
+  } catch {
+    // storage unavailable — the signature just won't be shown.
   }
 }
 
@@ -116,6 +141,8 @@ export default function PredictPanel({ onMarkets }: { onMarkets: (m: PredictMark
   // Track a market by PDA (e.g. one created in another browser).
   const [trackPda, setTrackPda] = useState("");
   const [trackMsg, setTrackMsg] = useState<string | null>(null);
+  const [trackBusy, setTrackBusy] = useState(false);
+  const [copiedPda, setCopiedPda] = useState(false);
 
   // Shared demo burner (devnet only, pre-funded 0.5 SOL + 1,000 mUSDC) so a
   // judge can trade in one tap with no setup. The secret is baked in at build
@@ -295,13 +322,14 @@ export default function PredictPanel({ onMarkets }: { onMarkets: (m: PredictMark
     setTradeErr(null);
     try {
       const days = Math.max(1, Math.min(30, Number(newDuration) || 7));
-      const { marketPda } = await burner.client.send.createMarket({
+      const { marketPda, signature } = await burner.client.send.createMarket({
         name: newName.trim().slice(0, 64),
         durationSecs: days * 86400,
         initialPriceBps: 5000,
         depositUsdc: 50,
       });
       saveMyMarketPda(marketPda);
+      saveMyCreateSig(marketPda, signature);
       await burner.refresh();
       await refreshMarkets();
       setCreateMsg(`Market created: ${marketPda.slice(0, 12)}… — you are its authority and can resolve it after it ends.`);
@@ -341,13 +369,14 @@ export default function PredictPanel({ onMarkets }: { onMarkets: (m: PredictMark
     try {
       const endTs = Math.floor(Date.now() / 1000) + strikeDuration;
       const name = strikeMarketName(strikeAsset, strike, endTs);
-      const { marketPda } = await burner.client.send.createMarket({
+      const { marketPda, signature } = await burner.client.send.createMarket({
         name,
         durationSecs: strikeDuration,
         initialPriceBps: 5000,
         depositUsdc: STRIKE_SEED_USDC,
       });
       saveMyMarketPda(marketPda);
+      saveMyCreateSig(marketPda, signature);
       await burner.refresh();
       await refreshMarkets();
       setStrikeMsg(
@@ -399,21 +428,61 @@ export default function PredictPanel({ onMarkets }: { onMarkets: (m: PredictMark
     }
   };
 
-  const doTrackPda = () => {
+  const doTrackPda = async () => {
+    const input = trackPda.trim();
+    if (!input) return;
+    // Numeric market ID (the #ID shown in the market list): derive the PDA
+    // from the ID and verify the market exists on-chain before tracking it.
+    // A base58 PDA is 32–44 chars, a u64 market ID at most 20 digits, so a
+    // short all-digit input is unambiguously an ID, never a PDA.
+    if (/^\d+$/.test(input) && input.length <= 20) {
+      setTrackBusy(true);
+      setTrackMsg(null);
+      try {
+        const market = await fetchPredictMarketById(readOnlyClient(), BigInt(input));
+        if (!market) {
+          setTrackMsg(`No market with ID ${input} was found on devnet.`);
+          return;
+        }
+        saveMyMarketPda(market.pda.toBase58());
+        setTrackMsg(`Tracking ${market.name} — it will appear in your markets.`);
+        setTrackPda("");
+        await refreshMarkets();
+      } catch (e) {
+        setTrackMsg(e instanceof Error ? e.message : "Lookup failed — try again.");
+      } finally {
+        setTrackBusy(false);
+      }
+      return;
+    }
+    // Base58 PDA path (unchanged).
     try {
-      const pda = new PublicKey(trackPda.trim());
+      const pda = new PublicKey(input);
       saveMyMarketPda(pda.toBase58());
       setTrackMsg(`Tracking ${pda.toBase58().slice(0, 12)}… — it will appear in your markets.`);
       setTrackPda("");
       refreshMarkets();
     } catch {
-      setTrackMsg("That PDA did not parse — paste a base58 market address.");
+      setTrackMsg("That PDA did not parse — paste a base58 market address or a numeric market ID.");
     }
   };
 
   const selectedStrike = selected ? parseStrikeMarket(selected.name) : null;
   const selectedIsAuthority =
     !!selected && !!burner.publicKey && selected.authority === burner.publicKey.toBase58();
+  /** Create tx signature for the selected market, if this browser created it. */
+  const createSig = selected ? loadMyCreateSigs()[selected.pda.toBase58()] : undefined;
+
+  const copyPda = async () => {
+    if (!selected) return;
+    try {
+      await navigator.clipboard.writeText(selected.pda.toBase58());
+      setCopiedPda(true);
+      setTimeout(() => setCopiedPda(false), 2000);
+    } catch {
+      // clipboard unavailable — the PDA text stays visible to copy manually.
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -475,6 +544,7 @@ export default function PredictPanel({ onMarkets }: { onMarkets: (m: PredictMark
                 key={m.marketId}
                 onClick={() => {
                   setSelectedId(m.marketId);
+                  setCopiedPda(false);
                   setResolveMsg(null);
                   setResolveErr(null);
                 }}
@@ -609,6 +679,28 @@ export default function PredictPanel({ onMarkets }: { onMarkets: (m: PredictMark
                 >
                   AUTO-RESOLVED BY PYTH
                 </span>
+              )}
+            </div>
+            {/* Market address — the PDA is what re-finds a market after it
+                drops off the live list, so it is always shown here, copyable. */}
+            <div className="mt-2 space-y-0.5 text-xs text-zinc-500">
+              <div className="flex items-center gap-2">
+                <span className="shrink-0">Market PDA</span>
+                <span className="font-mono break-all text-zinc-300">{selected.pda.toBase58()}</span>
+                <button
+                  onClick={copyPda}
+                  className="shrink-0 rounded bg-zinc-800 px-1.5 py-0.5 font-semibold text-zinc-300"
+                >
+                  {copiedPda ? "Copied" : "Copy"}
+                </button>
+              </div>
+              <div>
+                Market ID <span className="font-mono text-zinc-300">#{selected.marketId}</span>
+              </div>
+              {createSig && (
+                <div>
+                  Create tx <span className="font-mono break-all text-zinc-300">{createSig}</span>
+                </div>
               )}
             </div>
             {selectedStrike && (
@@ -821,20 +913,20 @@ export default function PredictPanel({ onMarkets }: { onMarkets: (m: PredictMark
           {createMsg && <p className="mt-2 text-xs text-emerald-400 break-words">{createMsg}</p>}
           <div className="mt-3 border-t border-zinc-800 pt-3">
             <label className="text-xs text-zinc-400">
-              Track a market by PDA (e.g. one created in another browser)
+              Track a market by PDA or numeric ID (e.g. one created in another browser)
               <div className="mt-1 flex gap-2">
                 <input
                   value={trackPda}
                   onChange={(e) => setTrackPda(e.target.value)}
-                  placeholder="Market PDA (base58)…"
+                  placeholder="Market PDA (base58) or #ID…"
                   className="min-w-0 flex-1 rounded-lg bg-zinc-900 border border-zinc-700 px-3 py-1.5 text-xs text-zinc-100 font-mono"
                 />
                 <button
                   onClick={doTrackPda}
-                  disabled={!trackPda.trim()}
+                  disabled={!trackPda.trim() || trackBusy}
                   className="shrink-0 rounded-lg bg-zinc-800 px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
                 >
-                  Track
+                  {trackBusy ? "Looking up…" : "Track"}
                 </button>
               </div>
             </label>

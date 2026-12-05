@@ -20,6 +20,8 @@ export interface PredictMarket extends MarketState {
   name: string;
   endTs: number;
   resolved: boolean;
+  /** Market authority (the only wallet allowed to resolve it). */
+  authority: string;
   raw: MarketAccount;
   /** Created by this browser (stored in localStorage) — shown first. */
   mine?: boolean;
@@ -34,6 +36,7 @@ function toPredictMarket(pda: PublicKey, market: MarketAccount, now: number): Pr
     name: decodeName(market.name) || `Market ${market.marketId?.toString() ?? ""}`,
     endTs: market.endTs.toNumber(),
     resolved: market.resolved,
+    authority: market.authority.toBase58(),
     raw: market,
   };
 }
@@ -135,10 +138,15 @@ export async function listPredictMarkets(
  * return them as PredictMarket objects. A created market has a 7-day
  * duration, so it sorts last in listPredictMarkets and is cut by the 100-cap
  * — fetching it directly is how the UI shows "your markets" first.
+ * With includeExpired, expired-unresolved and resolved markets are included
+ * too (needed so an expired strike market can show its "Resolve with Pyth"
+ * button, and a resolved one its proof / claim button). Default keeps the
+ * old live-only behavior.
  */
 export async function fetchPredictMarketsByPda(
   client: PmAmmClient,
   pdas: PublicKey[],
+  opts: { includeExpired?: boolean } = {},
 ): Promise<PredictMarket[]> {
   if (pdas.length === 0) return [];
   const accounts = await fetchMarkets(client, pdas);
@@ -147,7 +155,7 @@ export async function fetchPredictMarketsByPda(
   accounts.forEach((m, i) => {
     if (!m) return;
     const st = marketState(m, now);
-    if (st.expired || m.resolved) return;
+    if (!opts.includeExpired && (st.expired || m.resolved)) return;
     out.push({ ...toPredictMarket(pdas[i], m, now), mine: true });
   });
   return out;

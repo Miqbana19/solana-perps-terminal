@@ -280,8 +280,17 @@ Real transactions, wallet `6fYkppWXo9eevaupfNLwxdKHauTTxAkdpeieLi8EZj1r`
   orders would need real USDC plus Phoenix Flight activation. So the perps
   panel is honestly labeled “paper trading only” and prices simulated
   positions off live Phoenix marks.
-- Prediction-market resolution is manual (the market creator resolves it);
-  there is no oracle yet.
+- Prediction-market resolution is manual for free-text markets (the market
+  creator resolves it). Price-strike markets (`SOL > 212.00 @ <ISO>`) can be
+  resolved client-side by their creator wallet with a Pyth price proof
+  ("Resolve with Pyth" button + proof box in the UI; `lib/pyth.ts`,
+  `lib/resolve-guard.ts`, `lib/strike.ts`). The proof is the on-chain Pyth
+  push feed (latest price near expiry, key-free) — or exact-at-expiry via
+  Hermes when a Pyth API key is set. There is no on-chain oracle: the
+  creator wallet still signs the resolve transaction, and the guard refuses
+  to resolve on a stale or low-confidence price. See
+  `scripts/pyth-e2e.mts` for the proven end-to-end run (create → trade →
+  Pyth resolve → claim on devnet).
 
 ## License
 

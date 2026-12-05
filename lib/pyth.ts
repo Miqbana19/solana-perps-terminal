@@ -179,7 +179,6 @@ export async function readOnChainPrice(
 
 interface HermesPriceUpdate {
   price: { price: string; conf: string; expo: number; publish_time: number };
-  vaa: string;
   id: string;
 }
 
@@ -219,6 +218,22 @@ export async function fetchPriceAtHermes(
   if (!update) throw new Error(`no Pyth update for ${asset} at ${publishTime}`);
   const raw = Number(update.price.price);
   const expo = update.price.expo;
+  // The VAA lives in binary.data[0] (an accumulator blob: one Wormhole VAA
+  // + merkle-committed price messages), NOT in the parsed item. The default
+  // encoding is hex; the proof stores it as base64 (the documented VAA
+  // format). Without a VAA the proof is not a verifiable attestation, so
+  // a missing binary payload is a hard failure, not a silent downgrade.
+  const hex = body.binary?.data?.[0];
+  if (typeof hex !== "string" || hex.length === 0) {
+    throw new Error(`no Hermes binary VAA for ${asset} at ${publishTime}`);
+  }
+  const clean = hex.startsWith("0x") ? hex.slice(2) : hex;
+  let vaa: string;
+  try {
+    vaa = Buffer.from(clean, "hex").toString("base64");
+  } catch {
+    vaa = hex;
+  }
   return {
     source: "hermes",
     asset,
@@ -228,7 +243,7 @@ export async function fetchPriceAtHermes(
     rawPrice: update.price.price,
     expo,
     conf: Number(update.price.conf) * Math.pow(10, expo),
-    vaa: update.vaa,
+    vaa,
     hermesUrl: `${PYTH_HERMES_URL}${path}`,
   };
 }

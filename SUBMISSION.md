@@ -54,7 +54,9 @@ Built Dec 1–8, 2026, during the hackathon. Solo builder (Miqbana19).
 - GitHub (public): https://github.com/Miqbana19/solana-perps-terminal
 - Demo video (1:31, 1280x720, no audio, UNLISTED, channel miqbana): https://www.youtube.com/watch?v=aJongEfiJaI (uploaded Dec 4, 2026).
 - Live demo (production, Vercel): https://solana-perps-terminal.vercel.app/
-  (deployed Dec 4, 2026 from commit a3ad34f, GitHub Miqbana19/solana-perps-terminal, main). HTTP 200 verified.
+  (deployed Dec 7, 2026 from commit 986cbf3 — PDA auto-resolve merged,
+  Vercel check success, HTTP 200 verified with the PDA code in the live
+  bundle). GitHub Miqbana19/solana-perps-terminal, main.
 - Demo wallet (devnet, pre-funded 0.5 SOL + **1,000 mUSDC** — topped up to
   exactly 1,000 on Dec 4 via on-chain transfer from the test wallet, tx
   `4bU5BUmi3cadRYzGruu6KbHLFyabXeCWFQEEcmpEqjGjrcmp5cCHZCtQgMQecybacs6BHMbytVwiLKrnGBwFPo3F`): `27i9cz3iPFakoAgUTeMipe38kEzTz7HeST5LigbYWeZj`

@@ -8,7 +8,7 @@
  * Devnet only.
  */
 import * as fs from "fs";
-import anchor from "@anchor-lang/core";
+import { AnchorProvider, Wallet } from "@anchor-lang/core";
 import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import { PmAmmClient } from "@pm-amm/sdk";
 
@@ -29,7 +29,7 @@ const trader = Keypair.fromSecretKey(
     ),
   ),
 );
-const provider = new anchor.AnchorProvider(conn, new anchor.Wallet(trader), {
+const provider = new AnchorProvider(conn, new Wallet(trader), {
   commitment: "confirmed",
 });
 const client = PmAmmClient.fromProvider(

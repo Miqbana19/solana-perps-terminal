@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Connection, PublicKey } from "@solana/web3.js";
-import anchor from "@anchor-lang/core";
+import { AnchorProvider, Wallet } from "@anchor-lang/core";
 import { useBurnerWallet } from "@/lib/pm-amm/useBurnerWallet";
 import { DEVNET } from "@/lib/pm-amm/burner";
 import { isPdaAuthority } from "@/lib/pda-resolver";
@@ -402,7 +402,7 @@ export default function PredictPanel({ onMarkets }: { onMarkets: (m: PredictMark
       // wallet may call it (fee payer only). The provider below signs that
       // call; legacy markets still resolve authority-only as before.
       const provider = burner.keypair
-        ? new anchor.AnchorProvider(conn, new anchor.Wallet(burner.keypair), {
+        ? new AnchorProvider(conn, new Wallet(burner.keypair), {
             commitment: "confirmed",
           })
         : undefined;

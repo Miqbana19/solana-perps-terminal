@@ -17,7 +17,7 @@
  */
 import * as fs from "fs";
 import * as path from "path";
-import anchor from "@anchor-lang/core";
+import { AnchorProvider, Wallet } from "@anchor-lang/core";
 import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import { PmAmmClient } from "@pm-amm/sdk";
 import keeper from "./pda-keeper.cjs";
@@ -46,8 +46,8 @@ async function main() {
   const creator = keeper.loadKeypair();
   const trader = loadKeypair(DEMO_KEYPAIR_PATH);
   const program = keeper.loadPdaProgram(conn, creator);
-  const creatorProvider = new anchor.AnchorProvider(conn, new anchor.Wallet(creator), { commitment: "confirmed" });
-  const traderProvider = new anchor.AnchorProvider(conn, new anchor.Wallet(trader), { commitment: "confirmed" });
+  const creatorProvider = new AnchorProvider(conn, new Wallet(creator), { commitment: "confirmed" });
+  const traderProvider = new AnchorProvider(conn, new Wallet(trader), { commitment: "confirmed" });
   const creatorClient = PmAmmClient.fromProvider(creatorProvider, keeper.PM_AMM_ID, keeper.USDC_MINT);
   const traderClient = PmAmmClient.fromProvider(traderProvider, keeper.PM_AMM_ID, keeper.USDC_MINT);
 

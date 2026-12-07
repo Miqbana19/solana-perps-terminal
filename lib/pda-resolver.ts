@@ -17,7 +17,8 @@
  * Config PDA:       89HsKBSbjRLAWFS5PLEPgiHAC72L9rj1foY9bmyQGjJc
  * Authority PDA:    7MS8rRxSQ4B3e3U4LbpD2fpoPaVMBsVxbSVLShZoWAT1
  */
-import anchor from "@anchor-lang/core";
+import { AnchorProvider, BN, Program } from "@anchor-lang/core";
+import type { Idl } from "@anchor-lang/core";
 import { PublicKey } from "@solana/web3.js";
 import idl from "./pda-idl.json";
 import {
@@ -71,7 +72,7 @@ function deriveMarketPdas(marketId: number) {
  * same window and confidence on-chain).
  */
 export async function resolvePdaStrikeMarket(
-  provider: anchor.AnchorProvider,
+  provider: AnchorProvider,
   marketPda: PublicKey,
   marketId: number,
   asset: StrikeAsset,
@@ -106,10 +107,10 @@ export async function resolvePdaStrikeMarket(
   const decision = evaluateResolveGuard(proof, endTs);
   if (!decision.ok) return { ok: false, proof, decision };
   const side = resolveSide(price, strike);
-  const program = new anchor.Program(idl as anchor.Idl, provider);
+  const program = new Program(idl as Idl, provider);
   const pdas = deriveMarketPdas(marketId);
   const signature = await program.methods
-    .resolveViaPda(new anchor.BN(marketId.toString()))
+    .resolveViaPda(new BN(marketId.toString()))
     .accountsStrict({
       caller: provider.wallet.publicKey,
       authority: pdas.authority,

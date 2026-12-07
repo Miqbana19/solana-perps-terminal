@@ -31,7 +31,7 @@
 import type { Connection } from "@solana/web3.js";
 import { PublicKey } from "@solana/web3.js";
 import type { PmAmmClient } from "@pm-amm/sdk";
-import type anchor from "@anchor-lang/core";
+import type { AnchorProvider } from "@anchor-lang/core";
 import {
   fetchPriceAt,
   resolveSide,
@@ -144,7 +144,7 @@ export async function resolveStrikeMarket(
   proofOverride?: PythPriceProof,
   opts?: {
     /** AnchorProvider of the caller's wallet — needed for PDA markets. */
-    provider?: anchor.AnchorProvider;
+    provider?: AnchorProvider;
     /** On-chain market authority (base58). PDA authority routes on-chain. */
     authority?: string;
     /** Numeric market id (string) — needed for the PDA program call. */

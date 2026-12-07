@@ -77,6 +77,8 @@ export function useBurnerWallet(opts: { storageKey?: string; rpc?: string } = {}
     publicKey,
     client,
     connection,
+    /** The burner keypair (browser-only) — needed to sign PDA-program calls. */
+    keypair,
     balances,
     status,
     error,

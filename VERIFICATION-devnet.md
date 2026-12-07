@@ -125,3 +125,49 @@ The Dec 4 review rated four areas weak. Each was addressed:
   approve in the browser), then a deploy from this repo. The repo is
   deploy-ready: production build passes (`next build`, Dec 4) and the app
   serves HTTP 200 on port 3102. This step is for the parent agent / user.
+
+### 5. On-chain PDA auto-resolve — DONE (Dec 7, 2026)
+- Program `perppredict_pda` `CMzkDkb5yS7Siwig9YWeBNyMqYE7JGzXMKc5UPses8Kk`
+  deployed to devnet (Anchor 0.31.1, 246,992-byte .so, upgrade authority =
+  test wallet). Deploy tx
+  `5xyPmweeCXoB6JYsPnxQMBgftcc2G4eKHNHCqNcpZ1HmPyVJpG74EJP7M6peV5eTgQ7ZmWqwdUa6TstR7Y4z3WBw`.
+  First deploy attempt failed mid-upload ("Max retries exceeded") because
+  the Solana CLI sent write txs to validator TPUs over UDP, which the VM's
+  HTTP-only egress proxy cannot do — retried with `--use-rpc` (all txs via
+  the RPC) and it landed; the stuck buffer was closed first to recover its
+  0.6364 SOL. An egress outage (03:24–03:29 UTC) hit mid-deploy; the deploy
+  survived it and finished once the proxy recovered.
+- Config PDA `89HsKBSbjRLAWFS5PLEPgiHAC72L9rj1foY9bmyQGjJc` initialized
+  (admin = test wallet, pyth_receiver = `rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ`),
+  tx `3TTJuKA2h9dvPCtgJ4mRxcRgZmGRcTGRKhrDQtRLAjb2vTPWBNY7yk7pX46tV75p4Zg2diNm94jdGDPbyTB9jnkn`.
+  Authority PDA `7MS8rRxSQ4B3e3U4LbpD2fpoPaVMBsVxbSVLShZoWAT1`.
+- E2E on market #43820305552836 ("SOL > 61.00 @ 2026-12-07T03:46:10Z",
+  `AeukRWCgXhLscHeYbpMgPYHqgm4eFE4BTKUNz3V5AHom`): create via PDA tx
+  `1nZL8fmAHgZ4BKgysLmJDcPAESa8T7NCWjCRBqu1YQ4J6ePwdv6hMvWaDv7g5gK14n8Ug7nT5mpScXJEdwMW3pB`,
+  seed 20 mUSDC tx `4aL3whHmChtt7Xmj7ne2y17fhKu4S3qQsHiBkt3eu9TVpBpsQLzfg98LLLvoh4FMRRx9Knei8Et9qJjpc299u5Tr`,
+  buy YES tx `3GRQ1AC6XpRW69D7iZDDsaZJCoiVWxJc2tDxyy2cXZY51tuipmP3UiZkoxMeThTjCzZTXPU1EkEykU2KgvsSGvSA`,
+  buy NO tx `5Hj2FMZBXtPRqKf3D6fo53ibhEJjEruBza94JpPZ1xKn6QMEgLhPg7kv1eKZ4sbH9Kc4NtmEs1FqcCu6UCimEzs5`,
+  resolve via PDA tx `51vubDscnyhaxU8B7Wsd25bs74drrQUok4jNEKur7nmmsBJ867cDndErxdKj5ZALSec5SKZS5XL2tUfmYV9D1kb7`
+  (push price $61.36 at endTs+7s, YES wins, `resolved=1, winningSide=1`
+  verified by re-reading the market account), claim tx
+  `4s3FbZdp3EYAYFPHCdSBfwpBppcEL4u4YB55XV6487bsuWDMqYURDKz7V7pjh3kP8msQXX94EEoWrgHdSeZh6hnr`
+  (demo wallet 606.925128 → 606.061097 mUSDC). Full proof JSON in the goal
+  folder (`pda-resolve-proof.json`).
+- Honest note: the E2E driver (`scripts/pda-e2e.mts`) was killed at 03:37 UTC
+  by a VM service restart that wiped /tmp mid-wait; the market it had
+  already created/seeded/traded was resolved by the keeper
+  (`node scripts/pda-keeper.cjs resolve 43820305552836`) and claimed via
+  `scripts/pda-claim.mts` — the same code paths, just driven by hand after
+  the restart. The keeper + claim scripts are the durable artifacts.
+- Toolchain fixes that were needed to build at all (VM-specific, recorded
+  here so the next build doesn't rediscover them): `~/.cargo/bin/cargo` and
+  `~/.cargo/bin/rustc` were direct symlinks to the stable toolchain, not
+  rustup shims — `cargo +toolchain` failed; re-linked both to `rustup` and
+  set `rustup default stable`. `anchor idl build` needs a nightly toolchain
+  (not installed), so the IDL (`lib/pda-idl.json`) was adapted from
+  StrikePulse's IDL with only the program name + address changed (all
+  instruction/account/error names verified identical). The Anchor TS client
+  (`@anchor-lang/core` 1.2.2) normalizes IDL names to camelCase and
+  `initialize_config` takes `pythReceiver` as an ARGUMENT — `.accounts()`
+  alone fails with a misleading "Account `admin` not provided" when the arg
+  is missing; use `.accountsStrict()` with camelCase keys.

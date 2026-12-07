@@ -221,10 +221,10 @@ Real pm-AMM activity from PerpPredict's own two wallets (shared demo burner
 classified by its log (`InitializeMarket` = market created, `Swap` = trade;
 the 50 mUSDC seed is creation collateral, not volume):
 
-- **23 trades** · **124.37 mUSDC volume** · **2 wallets** ·
+- **26 trades** · **153.72 mUSDC volume** · **2 wallets** ·
   **13 markets created**
-- **1,377 live markets** on the devnet pm-AMM program at the same check
-  (11,493 markets total, incl. expired/resolved).
+- **1,378 live markets** on the devnet pm-AMM program at the same check
+  (11,598 markets total, incl. expired/resolved).
 
 Devnet only — these are testnet numbers, shown as testnet numbers. The app
 also shows the live market count on the Prediction Markets tab. Note for the
@@ -263,6 +263,58 @@ Real transactions, wallet `6fYkppWXo9eevaupfNLwxdKHauTTxAkdpeieLi8EZj1r`
   `wallet-standard:register-wallet` / `app-ready` handshake, so a judge with
   Phantom installed will see a “Connect Phantom” button and the same flow.
 
+## On-chain PDA auto-resolve (Dec 7, 2026)
+
+Resolve no longer depends on the creator's browser. A second program,
+`perppredict_pda`
+([`CMzkDkb5yS7Siwig9YWeBNyMqYE7JGzXMKc5UPses8Kk`](https://explorer.solana.com/address/CMzkDkb5yS7Siwig9YWeBNyMqYE7JGzXMKc5UPses8Kk?cluster=devnet),
+devnet, Anchor 0.31.1, source in [`programs/perppredict-pda`](programs/perppredict-pda)),
+is the authority of new PDA markets and resolves them on-chain from a Pyth
+push price: `resolve_via_pda` is permissionless — anyone may call it with a
+`PriceUpdateV2` whose publish time is inside `[endTs, endTs+120s]`; the
+program checks the price against the strike stored in its `MarketConfig`
+and CPIs into pm-AMM `resolve_market` as the PDA signer. A keeper
+([`scripts/pda-keeper.cjs`](scripts/pda-keeper.cjs), `watch`) polls every
+20s and resolves expired PDA markets automatically; the UI routes PDA
+markets to the same program (`lib/pda-resolver.ts`, "Resolve via PDA
+program" button, `PDA AUTO-RESOLVE` badge) while legacy markets keep the
+client-side resolve as fallback. Ported from StrikePulse's
+`strikepulse_pda` (MIT, with attribution in the source) and adapted for
+PerpPredict.
+
+Proven end-to-end on devnet, market #43820305552836
+("SOL > 61.00 @ 2026-12-07T03:46:10Z",
+[market](https://explorer.solana.com/address/AeukRWCgXhLscHeYbpMgPYHqgm4eFE4BTKUNz3V5AHom?cluster=devnet)):
+
+- **Deploy:** program `CMzkDkb5…ses8Kk`
+  ([tx](https://explorer.solana.com/tx/5xyPmweeCXoB6JYsPnxQMBgftcc2G4eKHNHCqNcpZ1HmPyVJpG74EJP7M6peV5eTgQ7ZmWqwdUa6TstR7Y4z3WBw?cluster=devnet)),
+  config init
+  ([tx](https://explorer.solana.com/tx/3TTJuKA2h9dvPCtgJ4mRxcRgZmGRcTGRKhrDQtRLAjb2vTPWBNY7yk7pX46tV75p4Zg2diNm94jdGDPbyTB9jnkn?cluster=devnet)).
+- **Create via PDA** (authority PDA `7MS8rRxSQ4B3e3U4LbpD2fpoPaVMBsVxbSVLShZoWAT1`):
+  [tx](https://explorer.solana.com/tx/1nZL8fmAHgZ4BKgysLmJDcPAESa8T7NCWjCRBqu1YQ4J6ePwdv6hMvWaDv7g5gK14n8Ug7nT5mpScXJEdwMW3pB?cluster=devnet).
+  Seed 20 mUSDC
+  ([tx](https://explorer.solana.com/tx/4aL3whHmChtt7Xmj7ne2y17fhKu4S3qQsHiBkt3eu9TVpBpsQLzfg98LLLvoh4FMRRx9Knei8Et9qJjpc299u5Tr?cluster=devnet)),
+  trade both sides (YES
+  [tx](https://explorer.solana.com/tx/3GRQ1AC6XpRW69D7iZDDsaZJCoiVWxJc2tDxyy2cXZY51tuipmP3UiZkoxMeThTjCzZTXPU1EkEykU2KgvsSGvSA?cluster=devnet),
+  NO
+  [tx](https://explorer.solana.com/tx/5Hj2FMZBXtPRqKf3D6fo53ibhEJjEruBza94JpPZ1xKn6QMEgLhPg7kv1eKZ4sbH9Kc4NtmEs1FqcCu6UCimEzs5?cluster=devnet)).
+- **Resolve via PDA:** Pyth push price $61.36 at endTs+7s (inside the 120s
+  window) vs strike $61.00 → YES.
+  [tx](https://explorer.solana.com/tx/51vubDscnyhaxU8B7Wsd25bs74drrQUok4jNEKur7nmmsBJ867cDndErxdKj5ZALSec5SKZS5XL2tUfmYV9D1kb7?cluster=devnet),
+  market `resolved=1, winningSide=1` verified on-chain.
+- **Claim winnings:** demo wallet 606.925128 → 606.061097 mUSDC
+  (−10 trades + YES payout).
+  [tx](https://explorer.solana.com/tx/4s3FbZdp3EYAYFPHCdSBfwpBppcEL4u4YB55XV6487bsuWDMqYURDKz7V7pjh3kP8msQXX94EEoWrgHdSeZh6hnr?cluster=devnet).
+
+Limits, stated plainly: the program resolves only markets it created
+(existing markets can never move their authority to the PDA — pm-AMM has
+no authority-transfer instruction); the push path needs an in-window
+update (a VAA path via Hermes exists in the program's design but the
+keeper runs push-only — no Pyth API key is needed); a caller could pick
+the most favourable in-window update, so a TWAP is future work, not
+claimed here. E2E driver: [`scripts/pda-e2e.mts`](scripts/pda-e2e.mts);
+keeper: `node scripts/pda-keeper.cjs watch`.
+
 ## Known limitations
 
 - **Devnet SOL:** the pm-AMM faucet currently drips test mUSDC but no SOL
@@ -286,11 +338,15 @@ Real transactions, wallet `6fYkppWXo9eevaupfNLwxdKHauTTxAkdpeieLi8EZj1r`
   ("Resolve with Pyth" button + proof box in the UI; `lib/pyth.ts`,
   `lib/resolve-guard.ts`, `lib/strike.ts`). The proof is the on-chain Pyth
   push feed (latest price near expiry, key-free) — or exact-at-expiry via
-  Hermes when a Pyth API key is set. There is no on-chain oracle: the
-  creator wallet still signs the resolve transaction, and the guard refuses
-  to resolve on a stale or low-confidence price. See
+  Hermes when a Pyth API key is set. There is no on-chain oracle for legacy
+  markets: the creator wallet still signs the resolve transaction, and the
+  guard refuses to resolve on a stale or low-confidence price. See
   `scripts/pyth-e2e.mts` for the proven end-to-end run (create → trade →
-  Pyth resolve → claim on devnet).
+  Pyth resolve → claim on devnet). **PDA markets are the exception:** the
+  `perppredict_pda` program resolves them on-chain, permissionless, from
+  the Pyth push feed (see "On-chain PDA auto-resolve" above) — the keeper
+  does it automatically and any visitor can also click "Resolve via PDA
+  program".
 
 ## License
 

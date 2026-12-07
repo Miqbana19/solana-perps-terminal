@@ -9,19 +9,29 @@
  * Only SOL/BTC are offered: on devnet their Pyth push feeds update ~every
  * minute, while ETH can lag hours (the guard would refuse it anyway).
  *
- * Resolution is authority-only (the pm-AMM program has no on-chain oracle):
- * the market creator's wallet calls `resolveMarket` with the side implied by
- * the Pyth price proof. `resolveStrikeMarket` below is the ONE shared flow
- * used by both the "Resolve with Pyth" button in PredictPanel and the E2E
- * script (scripts/pyth-e2e.ts) — the same code, the same guard, the same
- * proof. What it is NOT: an on-chain oracle. The UI says so.
+ * Resolution is authority-only for legacy markets (the pm-AMM program has
+ * no on-chain oracle): the market creator's wallet calls `resolveMarket`
+ * with the side implied by the Pyth price proof. `resolveStrikeMarket`
+ * below is the ONE shared flow used by both the "Resolve with Pyth" button
+ * in PredictPanel and the E2E script (scripts/pyth-e2e.ts) — the same code,
+ * the same guard, the same proof. What it is NOT: an on-chain oracle. The
+ * UI says so.
+ *
+ * EXCEPTION — PDA markets (see lib/pda-resolver.ts): a market whose
+ * authority is the `perppredict_pda` program's PDA resolves ON-CHAIN via
+ * `resolve_via_pda`, permissionless, from a Pyth push update inside
+ * [endTs, endTs+120s]. `resolveStrikeMarket` routes those markets there
+ * automatically (and the keeper, scripts/pda-keeper.cjs, resolves them
+ * without any browser). The guard rules are identical in both paths.
  *
  * The proof is stored in localStorage keyed by market PDA so the
  * "Auto-resolved by Pyth" badge and proof box survive reloads. Proofs are
  * never published to the repo in this version (that is keeper territory).
  */
-import type { Connection, PublicKey } from "@solana/web3.js";
+import type { Connection } from "@solana/web3.js";
+import { PublicKey } from "@solana/web3.js";
 import type { PmAmmClient } from "@pm-amm/sdk";
+import type anchor from "@anchor-lang/core";
 import {
   fetchPriceAt,
   resolveSide,
@@ -29,6 +39,7 @@ import {
   type PythPriceProof,
 } from "./pyth.ts";
 import { evaluateResolveGuard, type GuardDecision } from "./resolve-guard.ts";
+import { isPdaAuthority, resolvePdaStrikeMarket } from "./pda-resolver.ts";
 
 /** Strike assets offered in the UI. ETH is excluded: devnet staleness. */
 export const STRIKE_ASSETS = ["SOL", "BTC"] as const;
@@ -131,9 +142,58 @@ export async function resolveStrikeMarket(
   endTs: number,
   connection?: Connection,
   proofOverride?: PythPriceProof,
+  opts?: {
+    /** AnchorProvider of the caller's wallet — needed for PDA markets. */
+    provider?: anchor.AnchorProvider;
+    /** On-chain market authority (base58). PDA authority routes on-chain. */
+    authority?: string;
+    /** Numeric market id (string) — needed for the PDA program call. */
+    marketId?: string;
+  },
 ): Promise<StrikeResolveResult> {
   const parsed = parseStrikeMarket(name);
   if (!parsed) throw new Error("not a Pyth price-strike market");
+  // PDA-authority markets resolve ON-CHAIN via the perppredict_pda program:
+  // anyone may call resolve_via_pda with an in-window Pyth push update; the
+  // program checks the price against its stored strike and CPIs into pm-AMM.
+  // The keeper does this automatically; the button below is the manual path.
+  if (opts?.authority && opts.provider && opts.marketId) {
+    if (isPdaAuthority(new PublicKey(opts.authority))) {
+      const res = await resolvePdaStrikeMarket(
+        opts.provider,
+        pda,
+        Number(opts.marketId),
+        parsed.asset,
+        parsed.strike,
+        endTs,
+      );
+      if (!res.ok) return { ok: false, proof: res.proof, decision: res.decision };
+      const proofDoc: PythProofDoc = {
+        marketPda: pda.toBase58(),
+        name,
+        asset: parsed.asset,
+        strike: parsed.strike,
+        endTs,
+        side: res.side,
+        pyth: res.proof,
+        resolveSignature: res.signature,
+        resolvedAt: new Date().toISOString(),
+        verify: verifyInstructions(res.proof),
+      };
+      return {
+        ok: true,
+        side: res.side,
+        proof: res.proof,
+        decision: {
+          ok: true,
+          reason: "ok",
+          detail: "resolved on-chain by the PDA program from the Pyth push feed",
+        },
+        signature: res.signature,
+        proofDoc,
+      };
+    }
+  }
   const proof = proofOverride ?? (await fetchPriceAt(parsed.asset, endTs, connection));
   const decision = evaluateResolveGuard(proof, endTs);
   if (!decision.ok) return { ok: false, proof, decision };

@@ -213,7 +213,7 @@ and create a market immediately — no wallet install, no faucet run. Address:
 a fresh per-browser burner + faucet is the fallback if the shared wallet ever
 runs dry.)
 
-## Traction — devnet, verified on-chain (Dec 4, 2026)
+## Traction — devnet, verified on-chain (Dec 7, 2026)
 
 Real pm-AMM activity from PerpPredict's own two wallets (shared demo burner
 `27i9cz3i…` + test wallet `6fYkpp…`), counted from devnet RPC by
@@ -221,17 +221,17 @@ Real pm-AMM activity from PerpPredict's own two wallets (shared demo burner
 classified by its log (`InitializeMarket` = market created, `Swap` = trade;
 the 50 mUSDC seed is creation collateral, not volume):
 
-- **7 trades** (6 buys + 1 sell) · **34.79 mUSDC volume** · **2 wallets** ·
-  **6 markets created**
-- **954 live markets** on the devnet pm-AMM program at the same check
-  (6,152 markets total, incl. expired/resolved).
+- **23 trades** · **124.37 mUSDC volume** · **2 wallets** ·
+  **13 markets created**
+- **1,377 live markets** on the devnet pm-AMM program at the same check
+  (11,493 markets total, incl. expired/resolved).
 
 Devnet only — these are testnet numbers, shown as testnet numbers. The app
 also shows the live market count on the Prediction Markets tab. Note for the
 PREDICT bounty: the pm-AMM program publishes no per-market volume, so the
 app's risk badge uses total outcome tokens ever minted as its on-chain
-activity proxy (a market with 0 minted tokens has never traded — 698 of 954
-live markets, 73%, are thin by that measure).
+activity proxy (a market with 0 minted tokens has never traded — 892 of 1,377
+live markets, 65%, are thin by that measure).
 
 ## Verified end-to-end on devnet (Dec 6, 2026)
 

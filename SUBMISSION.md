@@ -68,9 +68,9 @@ Built Dec 1–8, 2026, during the hackathon. Solo builder (Miqbana19).
   console errors.
 - “Your markets” pinning verified in the UI (created market first with a
   YOURS badge).
-- Traction (devnet, verified on-chain Dec 4, 2026, scripts/traction.cjs):
-  **7 trades, 34.79 mUSDC volume, 2 wallets, 6 markets created** via
-  PerpPredict's own wallets; 954 live markets on the devnet pm-AMM program.
+- Traction (devnet, verified on-chain Dec 7, 2026, scripts/traction.cjs):
+  **23 trades, 124.37 mUSDC volume, 2 wallets, 13 markets created** via
+  PerpPredict's own wallets; 1,377 live markets on the devnet pm-AMM program.
   Devnet only, shown as devnet numbers.
 
 ## Submission checklist

@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Connection, PublicKey } from "@solana/web3.js";
+import anchor from "@anchor-lang/core";
 import { useBurnerWallet } from "@/lib/pm-amm/useBurnerWallet";
 import { DEVNET } from "@/lib/pm-amm/burner";
+import { isPdaAuthority } from "@/lib/pda-resolver";
 import { quoteSwap, minOutput } from "@/lib/pm-amm/pm-amm-helpers";
 import type { SwapDirection } from "@pm-amm/sdk";
 import {
@@ -396,12 +398,22 @@ export default function PredictPanel({ onMarkets }: { onMarkets: (m: PredictMark
     setResolveErr(null);
     try {
       const conn = new Connection(DEVNET.rpc, "confirmed");
+      // PDA-authority markets resolve on-chain via the PDA program — any
+      // wallet may call it (fee payer only). The provider below signs that
+      // call; legacy markets still resolve authority-only as before.
+      const provider = burner.keypair
+        ? new anchor.AnchorProvider(conn, new anchor.Wallet(burner.keypair), {
+            commitment: "confirmed",
+          })
+        : undefined;
       const res = await resolveStrikeMarket(
         burner.client,
         selected.pda,
         selected.name,
         selected.endTs,
         conn,
+        undefined,
+        { provider, authority: selected.authority, marketId: selected.marketId },
       );
       if (!res.ok) {
         // Guard refused: show the reason, never resolve on a stale price.
@@ -470,6 +482,8 @@ export default function PredictPanel({ onMarkets }: { onMarkets: (m: PredictMark
   const selectedStrike = selected ? parseStrikeMarket(selected.name) : null;
   const selectedIsAuthority =
     !!selected && !!burner.publicKey && selected.authority === burner.publicKey.toBase58();
+  /** PDA-authority market: resolved on-chain by the PDA program, anyone may call it. */
+  const selectedIsPda = selected ? isPdaAuthority(new PublicKey(selected.authority)) : false;
   /** Create tx signature for the selected market, if this browser created it. */
   const createSig = selected ? loadMyCreateSigs()[selected.pda.toBase58()] : undefined;
 
@@ -563,6 +577,14 @@ export default function PredictPanel({ onMarkets }: { onMarkets: (m: PredictMark
                         className="mr-1.5 rounded-full bg-sky-400/20 text-sky-300 px-1.5 py-0.5 text-[10px] font-semibold align-middle"
                       >
                         PYTH STRIKE
+                      </span>
+                    )}
+                    {isPdaAuthority(new PublicKey(m.authority)) && (
+                      <span
+                        title="PDA market — the on-chain PDA program is its authority and resolves it automatically from the Pyth push feed after expiry; anyone can also resolve it from here."
+                        className="mr-1.5 rounded-full bg-emerald-400/20 text-emerald-300 px-1.5 py-0.5 text-[10px] font-semibold align-middle"
+                      >
+                        PDA AUTO-RESOLVE
                       </span>
                     )}
                     {proofPdas.has(m.pda.toBase58()) && (
@@ -781,25 +803,22 @@ export default function PredictPanel({ onMarkets }: { onMarkets: (m: PredictMark
             )}
             {selected.expired && !selected.resolved && (
               <div className="mt-3 rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
-                {selectedStrike && selectedIsAuthority ? (
+                {selectedStrike && (selectedIsAuthority || selectedIsPda) ? (
                   <>
                     <p className="text-xs font-semibold text-sky-300">
                       This strike market ended — resolve it with Pyth
                     </p>
                     <p className="mt-1 text-xs text-zinc-400">
-                      Fetches the Pyth price at expiry, checks the guard
-                      (fresh price, confidence ≤ 5%), then resolves on-chain.
-                      Resolve within 5 minutes after expiry — the on-chain
-                      push price goes stale after that and the guard will
-                      refuse. A refused market stays unresolved; retry when a
-                      fresh price is available.
+                      {selectedIsPda
+                        ? "PDA market: anyone can resolve it — the on-chain PDA program checks the Pyth push price against the stored strike and settles it (the keeper does this automatically; this button is the manual path)."
+                        : "Fetches the Pyth price at expiry, checks the guard (fresh price, confidence ≤ 5%), then resolves on-chain. Resolve within 5 minutes after expiry — the on-chain push price goes stale after that and the guard will refuse. A refused market stays unresolved; retry when a fresh price is available."}
                     </p>
                     <button
                       onClick={doResolve}
                       disabled={resolving || burner.status !== "ready"}
                       className="mt-2 w-full rounded-lg bg-sky-400 py-2 text-xs font-semibold text-black disabled:opacity-40"
                     >
-                      {resolving ? "Fetching Pyth price…" : "Resolve with Pyth"}
+                      {resolving ? "Fetching Pyth price…" : selectedIsPda ? "Resolve via PDA program" : "Resolve with Pyth"}
                     </button>
                     {resolveErr && <p className="mt-2 text-xs text-amber-300 break-words">{resolveErr}</p>}
                   </>

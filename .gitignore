@@ -40,3 +40,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# anchor / solana program
+/target
+/programs/*/target
+.anchor
+test-ledger

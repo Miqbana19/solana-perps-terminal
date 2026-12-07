@@ -69,9 +69,21 @@ Built Dec 1–8, 2026, during the hackathon. Solo builder (Miqbana19).
 - “Your markets” pinning verified in the UI (created market first with a
   YOURS badge).
 - Traction (devnet, verified on-chain Dec 7, 2026, scripts/traction.cjs):
-  **23 trades, 124.37 mUSDC volume, 2 wallets, 13 markets created** via
-  PerpPredict's own wallets; 1,377 live markets on the devnet pm-AMM program.
+  **26 trades, 153.72 mUSDC volume, 2 wallets, 13 markets created** via
+  PerpPredict's own wallets; 1,378 live markets on the devnet pm-AMM program.
   Devnet only, shown as devnet numbers.
+- **On-chain PDA auto-resolve (Dec 7, 2026):** program `perppredict_pda`
+  `CMzkDkb5yS7Siwig9YWeBNyMqYE7JGzXMKc5UPses8Kk` (devnet) resolves PDA
+  markets permissionless from the Pyth push feed; keeper
+  `scripts/pda-keeper.cjs watch` polls every 20s. Proven E2E on market
+  #43820305552836 ("SOL > 61.00"): create via PDA (tx `1nZL8fmA…`), seed 20
+  mUSDC, trade both sides, resolve via PDA (tx `51vubDsc…`, YES at $61.36 vs
+  strike $61.00, `resolved=1`), claim (tx `4s3FbZdp…`, demo wallet
+  606.925128 → 606.061097 mUSDC). UI shows a `PDA AUTO-RESOLVE` badge and a
+  "Resolve via PDA program" button for PDA markets; legacy markets keep the
+  client-side resolve. Limits: only PDA-created markets resolve on-chain;
+  push path only (no VAA yet); in-window update selection is caller's
+  choice (no TWAP yet).
 
 ## Submission checklist
 

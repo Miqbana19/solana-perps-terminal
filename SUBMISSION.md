@@ -70,9 +70,9 @@ Built Dec 1–8, 2026, during the hackathon. Solo builder (Miqbana19).
   console errors.
 - “Your markets” pinning verified in the UI (created market first with a
   YOURS badge).
-- Traction (devnet, verified on-chain Dec 7, 2026, scripts/traction.cjs):
+- Traction (devnet, verified on-chain Dec 8, 2026, scripts/traction.cjs):
   **26 trades, 153.72 mUSDC volume, 2 wallets, 13 markets created** via
-  PerpPredict's own wallets; 1,378 live markets on the devnet pm-AMM program.
+  PerpPredict's own wallets; 1,863 live markets on the devnet pm-AMM program.
   Devnet only, shown as devnet numbers.
 - **On-chain PDA auto-resolve (Dec 7, 2026):** program `perppredict_pda`
   `CMzkDkb5yS7Siwig9YWeBNyMqYE7JGzXMKc5UPses8Kk` (devnet) resolves PDA

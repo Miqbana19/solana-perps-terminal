@@ -55,7 +55,7 @@ export function readOnlyClient(rpc = DEVNET_RPC): PmAmmClient {
 /**
  * Verified traction snapshot — REAL on-chain devnet numbers for the two
  * wallets this app uses (shared demo burner 27i9cz3i… + test wallet
- * 6fYkpp…). Computed Dec 7, 2026 by scripts/traction.cjs from devnet RPC:
+ * 6fYkpp…). Computed Dec 8, 2026 by scripts/traction.cjs from devnet RPC:
  * every pm-AMM program transaction of both wallets was fetched and
  * classified by its program log (InitializeMarket = market created,
  * Swap = trade; the 50 mUSDC seed deposit is creation collateral, NOT
@@ -63,11 +63,11 @@ export function readOnlyClient(rpc = DEVNET_RPC): PmAmmClient {
  * Re-run scripts/traction.cjs to refresh. Never invent these numbers.
  */
 export const TRACTION_SNAPSHOT = {
-  verifiedAt: "Dec 7, 2026",
-  /** Swap instructions (21 demo + 2 test) across the two wallets. */
-  trades: 23,
-  /** mUSDC moved by those swaps (114.59 demo + 9.79 test). */
-  volumeMusdc: 124.37,
+  verifiedAt: "Dec 8, 2026",
+  /** Swap instructions (24 demo + 2 test) across the two wallets. */
+  trades: 26,
+  /** mUSDC moved by those swaps (133.72 demo + 20.00 test). */
+  volumeMusdc: 153.72,
   /** Distinct wallets that traded (demo + test). */
   wallets: 2,
   /** InitializeMarket instructions (12 demo + 1 test). */
